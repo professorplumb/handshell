@@ -7,7 +7,8 @@ import { MAX_TEXT, Relay } from './relay.js'
 
 const PUBLIC = new URL('../public/', import.meta.url)
 const FILES = new Set([
-  'index.html', 'style.css', 'app.js', 'review.js', 'signspeak.js', 'session-config.js',
+  'index.html', 'style.css', 'access.js', 'app.js', 'button.js', 'camera.js', 'log.js', 'phrases.js',
+  'review.js', 'session.js', 'session-config.js', 'signspeak.js', 'state.js',
 ])
 const TYPES = {
   '.html': 'text/html; charset=utf-8',

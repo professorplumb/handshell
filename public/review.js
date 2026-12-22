@@ -7,8 +7,8 @@
 export class Review {
   #timer = null
 
-  constructor({ seconds = 3, onChange = () => {}, onSend = () => {}, emptyAfterMs = 10_000 } = {}) {
-    Object.assign(this, { seconds, onChange, onSend, emptyAfterMs })
+  constructor({ seconds = 3, onChange = () => {}, onSend = () => {} } = {}) {
+    Object.assign(this, { seconds, onChange, onSend })
     this.phase = 'idle'
     this.text = ''
     this.live = ''
@@ -26,24 +26,11 @@ export class Review {
     this.#timer = null
   }
 
-  signing() {
+  /** Signing is under way. `live` is the translation so far, if there is one. */
+  signing(live = '') {
     this.#stopTimer()
-    this.live = ''
+    this.live = live || this.live
     this.#set('signing')
-  }
-
-  delta(text) {
-    if (this.phase !== 'signing') this.signing()
-    this.#stopTimer()
-    this.live = text
-    this.#set('signing')
-  }
-
-  /** Signing stopped. If no translation follows, go back to the message. */
-  stopped() {
-    if (this.phase !== 'signing') return
-    this.#stopTimer()
-    this.#timer = setTimeout(() => this.done(''), this.emptyAfterMs)
   }
 
   done(text) {
@@ -64,6 +51,12 @@ export class Review {
       this.onChange(this)
       this.#tick()
     }, 1000)
+  }
+
+  /** Signing was turned off: drop unfinished signing, and wait for the person. */
+  hold() {
+    if (this.phase === 'signing') this.done('')
+    if (this.phase === 'countdown') this.edit(this.text)
   }
 
   edit(text) {
