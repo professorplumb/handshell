@@ -73,7 +73,7 @@ function tokenOf(req) {
 }
 
 export function createApp({
-  apiKey = '', inviteCode = '', relay = new Relay(), fetchImpl = fetch, mintsPerHour = 30,
+  apiKey = '', inviteCode = '', relay = new Relay(), fetchImpl = fetch, mintsPerHour = 120,
 } = {}) {
   const mintLimit = limiter(mintsPerHour, 60 * 60_000)
 

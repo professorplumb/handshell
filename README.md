@@ -6,13 +6,13 @@ Handshell translates your signing into text with [Sign-Speak](https://www.sign-s
 
 ## Practice mode
 
-Open the web app, enter an invite code or your own Sign-Speak key, and turn on the camera. Practice mode shows translations and lets you mark them right or wrong. It needs no install and sends nothing to an agent.
+Open the web app, enter your invite code, and press the hand button to turn signing on. Practice mode shows translations and lets you mark them right or wrong. It needs no install and sends nothing to an agent.
 
 ## Use it with Claude Code
 
 1. Start Claude Code from a copy of this repository: `claude --plugin-dir ./plugin`
 2. Type `/handshell`. A small window opens, already connected to your session.
-3. Turn on the camera and sign.
+3. Press the hand button (or the spacebar) and sign. Press it again to stop. While it is off, no video is sent.
 
 `/handshell stop` disconnects. Claude Code still asks for tool approvals in the terminal, as usual.
 
@@ -33,6 +33,10 @@ The plugin uses the hosted server unless you change its `server` option.
 
 ## Privacy
 
-- Live video goes to Sign-Speak for translation. Handshell never saves video.
+- While signing is on, live video goes to Sign-Speak for translation. Handshell never saves video.
 - Messages pass through the Handshell server. They stay in memory until your session collects them, for 10 minutes at most.
 - Each session has its own random pairing token. Don't share the page's link.
+
+## Credits
+
+Icons are from [Lucide](https://lucide.dev) (ISC license).

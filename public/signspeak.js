@@ -8,6 +8,7 @@ export class SignSpeak {
   #secret = null
   #candidates = []
   #isClosed = false
+  #sender = null
 
   constructor({ stream, onEvent, onClose }) {
     Object.assign(this, { stream, onEvent, onClose })
@@ -29,7 +30,7 @@ export class SignSpeak {
 
     // Sign-Speak reads the first section as audio, even with no microphone.
     pc.addTransceiver('audio')
-    for (const track of this.stream.getVideoTracks()) pc.addTrack(track, this.stream)
+    this.#sender = pc.addTrack(this.stream.getVideoTracks()[0], this.stream)
     await pc.setLocalDescription(await pc.createOffer())
 
     const response = await fetch(`${API}/realtime/calls`, {
@@ -80,9 +81,9 @@ export class SignSpeak {
     }).catch(() => {})
   }
 
-  send(type) {
-    if (this.#events?.readyState !== 'open') return
-    this.#events.send(JSON.stringify({ type, event_id: crypto.randomUUID() }))
+  /** With no track, no video leaves this computer, but the session stays open. */
+  setSending(isSending) {
+    return this.#sender?.replaceTrack(isSending ? this.stream.getVideoTracks()[0] : null)
   }
 
   #hangUp() {

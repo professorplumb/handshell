@@ -16,8 +16,8 @@ const ERRORS = {
   too_many_waiting: 'Sign-Speak is busy. Try again in a few minutes.',
   waiting_timeout: 'Sign-Speak is busy. Try again in a few minutes.',
   overloaded: 'Sign-Speak is busy. Try again in a few minutes.',
-  connection_lost: 'The connection to Sign-Speak was lost. Turn the camera on to reconnect.',
-  idle: 'Camera turned off after 5 minutes without signing.',
+  connection_lost: 'The connection to Sign-Speak was lost. Turn signing on to reconnect.',
+  idle: 'Signing turned off after 5 minutes without any signing.',
   NotAllowedError: 'Camera access is blocked. Allow it in your browser settings, then try again.',
   NotFoundError: 'No camera was found.',
   NotReadableError: 'Another app is using the camera. Close it, then try again.',
@@ -140,111 +140,167 @@ async function checkLink() {
 
 // ---- Camera and recognition ----
 
+const PAUSE_MS = 30_000
+
 let stream = null
 let session = null
-let state = 'off'
-let isManual = false
+let isOn = false // the hand button: is signing being sent and read?
+let link = 'none' // none, connecting, waiting, ready
+let isFresh = false // has new signing started since the hand was turned on?
+let lastItem = null
 let lastActive = 0
+let pauseTimer = null
 
-const LABELS = { connecting: 'Connecting...', waiting: 'Waiting for a free slot...', ready: 'Ready. Start signing.' }
+const LABELS = {
+  connecting: 'Connecting...',
+  waiting: 'Waiting for a free slot...',
+  ready: 'Signing is on',
+  signing: 'Reading your signing...',
+  countdown: 'Check your message',
+}
 
 function drawCamera() {
-  const isLive = !!stream
-  const isReady = state === 'ready'
-  const phase = isReady && review.phase === 'signing' ? 'signing'
-    : isReady && review.phase === 'countdown' ? 'countdown' : state
+  const isReady = isOn && link === 'ready'
+  const phase = !isOn ? 'off'
+    : isReady && ['signing', 'countdown'].includes(review.phase) ? review.phase : link
   $('camera').dataset.state = phase
-  $('camera-off').hidden = isLive
-  $('status').textContent = phase === 'signing' ? 'Signing...'
-    : phase === 'countdown' ? 'Check your message' : LABELS[state] ?? ''
-  $('toggle').textContent = isLive ? 'Turn off camera' : 'Turn on camera'
-  $('manual').disabled = !isReady
-  $('manual').textContent = isManual ? 'Stop signing' : 'Start signing'
+  $('camera').classList.toggle('on', isReady)
+  $('off-sign').hidden = isOn
+  $('off-text').textContent = stream ? 'Signing is off' : 'Camera and signing are off'
+  $('status').textContent = LABELS[phase] ?? ''
+  $('toggle').setAttribute('aria-pressed', !!stream)
+  $('toggle-label').textContent = stream ? 'Camera on' : 'Camera off'
+  $('hand').setAttribute('aria-pressed', isOn)
+  $('hand-label').textContent = isOn ? 'Signing on' : 'Signing off'
+  $('text').classList.toggle('off', !isOn && review.phase === 'idle')
+  document.title = isReady ? 'Signing ON - Handshell' : 'Signing off - Handshell'
 }
 
-function setState(next) {
-  state = next
-  drawCamera()
-}
-
-function turnOff(reason) {
+function disconnect() {
+  clearTimeout(pauseTimer)
   const closing = session
   session = null
+  link = 'none'
   closing?.close()
+}
+
+const explain = code =>
+  ERRORS[code] ?? `Something went wrong (${code}). Turn signing on to try again.`
+
+async function cameraOn() {
+  if (stream) return
+  // Sign-Speak recommends this size: much faster, with little lost accuracy.
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+  })
+  stream.getVideoTracks()[0].onended = () => cameraOff()
+  $('video').srcObject = stream
+}
+
+function cameraOff() {
+  signingOff()
+  disconnect()
   stream?.getTracks().forEach(track => track.stop())
   stream = null
   $('video').srcObject = null
-  isManual = false
-  if (review.phase === 'signing') review.done('')
-  setState('off')
-  if (reason) say(ERRORS[reason] ?? `Something went wrong (${reason}). Turn the camera on to try again.`)
+  drawCamera()
 }
 
-async function turnOn() {
+function signingOff(reason) {
+  const wasSigning = isOn && review.phase === 'signing'
+  isOn = false
+  // Drop unfinished signing, and hold a finished message until it is sent by hand.
+  if (wasSigning) review.done('')
+  if (review.phase === 'countdown') review.edit(review.text)
+  if (link === 'ready') {
+    void session.setSending(false)
+    // Stay connected briefly, so turning signing back on is instant.
+    clearTimeout(pauseTimer)
+    pauseTimer = setTimeout(disconnect, PAUSE_MS)
+  } else {
+    disconnect()
+  }
+  drawCamera()
+  if (reason) say(explain(reason))
+  else if (wasSigning) say('Signing turned off. Unfinished signing was dropped.')
+}
+
+async function signingOn() {
+  isOn = true
+  isFresh = false
+  lastActive = Date.now()
   say('')
-  $('toggle').disabled = true
+  clearTimeout(pauseTimer)
+  if (session) {
+    drawCamera()
+    await session.setSending(true)
+    return
+  }
+  link = 'connecting'
+  drawCamera()
+  let opened = null
   try {
-    // Sign-Speak recommends this size: much faster, with little lost accuracy.
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
-    })
-    $('video').srcObject = stream
-    setState('connecting')
-    const opened = new SignSpeak({
+    await cameraOn()
+    drawCamera()
+    if (!isOn) return
+    opened = new SignSpeak({
       stream,
       onEvent: event => { if (session === opened) handle(event) },
-      onClose: reason => { if (session === opened) turnOff(reason) },
+      onClose: reason => {
+        if (session !== opened) return
+        disconnect()
+        if (isOn) signingOff(reason)
+      },
     })
     session = opened
-    lastActive = Date.now()
-    await opened.open(await mint())
+    const secret = await mint()
+    if (session === opened) await opened.open(secret)
   } catch (error) {
+    // Signing was turned off, or restarted, while this was connecting.
+    if (!isOn || session !== opened) return
     const code = error.name in ERRORS ? error.name : error.message
-    turnOff(code)
+    disconnect()
+    signingOff(code)
     if (ACCESS_ERRORS.includes(code)) forget(ERRORS[code])
-  } finally {
-    $('toggle').disabled = false
   }
 }
 
 function handle(event) {
+  if (event.type === 'session.waiting' || event.type === 'session.admitted') {
+    link = event.type === 'session.admitted' ? 'ready' : 'waiting'
+    lastActive = Date.now()
+    return drawCamera()
+  }
+  if (event.type === 'error') return console.warn('Sign-Speak error', event.error?.code)
+  if (!isOn) {
+    lastItem = event.item_id ?? lastItem
+    return
+  }
+  const isTranscript = event.type.startsWith('slr.transcript.')
+  // A late result from before signing was turned off must not appear now.
+  if (isTranscript && !isFresh && (event.item_id === lastItem || event.type.endsWith('.done'))) return
+  if (isTranscript) lastItem = event.item_id
+  lastActive = Date.now()
   switch (event.type) {
-    case 'session.waiting':
-      return setState('waiting')
-    case 'session.admitted':
-      lastActive = Date.now()
-      return setState('ready')
     case 'slr.started':
-      lastActive = Date.now()
       return beginSigning()
     case 'sign_activity_detection.activity':
-      lastActive = Date.now()
       return event.state === 'signing' ? beginSigning() : review.stopped()
     case 'slr.stopped':
       return review.stopped()
     case 'slr.transcript.delta':
-      lastActive = Date.now()
+      isFresh = true
       return review.delta(event.text)
     case 'slr.transcript.done':
-      lastActive = Date.now()
-      isManual = false
       return finish(event.text)
-    case 'error':
-      console.warn('Sign-Speak error', event.error?.code)
   }
 }
 
 function beginSigning() {
+  isFresh = true
   if (review.phase === 'signing') return
   hidePractice()
   review.signing()
-}
-
-function toggleManual() {
-  if (state !== 'ready') return
-  isManual = !isManual
-  session.send(isManual ? 'slr.start' : 'slr.stop')
-  drawCamera()
 }
 
 function finish(text) {
@@ -296,8 +352,10 @@ function download() {
 
 // ---- Controls ----
 
+const toggleSigning = () => (isOn ? signingOff() : void signingOn())
+
 function forget(message = '') {
-  turnOff()
+  cameraOff()
   sessionStorage.removeItem('key')
   localStorage.removeItem('invite')
   showScreen()
@@ -316,8 +374,13 @@ $('key-form').onsubmit = e => {
   $('key').value = ''
   showScreen()
 }
-$('toggle').onclick = () => (stream ? turnOff() : turnOn())
-$('manual').onclick = toggleManual
+$('toggle').onclick = async () => {
+  if (stream) return cameraOff()
+  say('')
+  await cameraOn().catch(error => say(explain(error.name)))
+  drawCamera()
+}
+$('hand').onclick = toggleSigning
 $('text').onfocus = () => {
   if (!isPractice && review.phase === 'countdown') review.edit($('text').value)
 }
@@ -345,12 +408,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && ['countdown', 'paused'].includes(review.phase)) return $('cancel').click()
   if (e.key !== ' ' || e.repeat || e.target.closest('input, textarea, select, button, summary')) return
   e.preventDefault()
-  toggleManual()
+  toggleSigning()
 })
-window.addEventListener('pagehide', () => turnOff())
+window.addEventListener('pagehide', () => cameraOff())
 
 // Activity detection is billed for every connected minute.
-setInterval(() => { if (session && Date.now() - lastActive > IDLE_MS) turnOff('idle') }, 10_000)
+setInterval(() => { if (isOn && Date.now() - lastActive > IDLE_MS) signingOff('idle') }, 10_000)
 setInterval(checkLink, 5000)
 
 showScreen()

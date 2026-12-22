@@ -17,7 +17,7 @@
   <main>
     <section id="setup" hidden>
       <h2>Get started</h2>
-      <p>Handshell needs access to Sign-Speak to translate your signing. Use one of these.</p>
+      <p>Enter your invite code to begin.</p>
       <form id="invite-form">
         <label for="invite">Invite code</label>
         <div class="row">
@@ -25,7 +25,8 @@
           <button class="primary">Use code</button>
         </div>
       </form>
-      <form id="key-form">
+      <!-- Hidden for now: testers use invite codes. -->
+      <form id="key-form" hidden>
         <label for="key">Your own Sign-Speak key</label>
         <div class="row">
           <input id="key" type="password" autocomplete="off" placeholder="s8k_sk_..." required>
@@ -38,13 +39,22 @@
     <section id="studio" hidden>
       <div class="camera" id="camera">
         <video id="video" autoplay muted playsinline></video>
-        <p id="camera-off">Camera is off</p>
+        <div id="off-sign" class="off-sign">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/><path d="M2 2l20 20"/></svg>
+          <p id="off-text"></p>
+        </div>
         <p id="status" class="status" role="status"></p>
       </div>
 
-      <div class="row">
-        <button id="toggle" class="primary">Turn on camera</button>
-        <button id="manual" disabled>Start signing</button>
+      <div class="controls">
+        <button id="toggle" class="round" aria-pressed="false" aria-labelledby="toggle-label">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/><path class="slash" d="M2 2l20 20"/></svg>
+        </button>
+        <button id="hand" class="round big" aria-pressed="false" aria-labelledby="hand-label">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/><path class="slash" d="M2 2l20 20"/></svg>
+        </button>
+        <span id="toggle-label">Camera off</span>
+        <span id="hand-label">Signing off</span>
       </div>
 
       <label for="text" id="text-label">Translation</label>
@@ -93,12 +103,12 @@
           <option value="5">5 seconds</option>
           <option value="10">10 seconds</option>
         </select>
-        <p class="note">Spacebar starts and stops signing by hand. Esc cancels a message.</p>
-        <button id="forget">Change invite code or key</button>
+        <p class="note">Spacebar turns signing on and off. Esc cancels a message.</p>
+        <button id="forget">Change invite code</button>
       </details>
     </section>
   </main>
 
-  <footer>Live video goes to Sign-Speak for translation. Handshell never saves video.</footer>
+  <footer>While signing is on, live video goes to Sign-Speak for translation. Handshell never saves video.</footer>
 </body>
 </html>
