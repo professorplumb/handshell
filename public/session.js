@@ -10,6 +10,10 @@ const IDLE_MS = 5 * 60_000
 const PREROLL_MS = 2500
 const FPS = MINT_BODY.session.slr.fps
 
+// Before it has seen enough signing, the model sometimes gives a caption credit.
+const FALSE_START = /^\s*captioned by(\s+asl\S*)?\W*$/i
+export const clean = text => (FALSE_START.test(text) ? '' : text)
+
 /**
  * Connects to Sign-Speak while signing is on, and turns its events into ours.
  * Sign-Speak says when hands start and stop; we decide when a phrase ends.
@@ -96,12 +100,12 @@ export class Session {
       case 'sign_activity_detection.activity':
         return event.state === 'signing' ? this.#begin(run) : this.#pause(run)
       case 'slr.transcript.delta':
-        run.live = event.text
-        return this.#signs(run, event.text)
+        run.live = clean(event.text)
+        return this.#signs(run, run.live)
       case 'slr.transcript.done':
         clearTimeout(run.timers.result)
         this.#rest(run)
-        this.#app.dispatch('translated', { text: event.text, live: run.live })
+        this.#app.dispatch('translated', { text: clean(event.text), live: run.live })
         run.live = ''
         // The next phrase can start before the last one's translation arrives.
         if (run.isOpen) this.#app.dispatch('signs')
