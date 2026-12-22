@@ -1,0 +1,13 @@
+{
+  "name": "handshell",
+  "version": "0.1.0",
+  "description": "Sign to Claude Code in ASL",
+  "userConfig": {
+    "server": {
+      "type": "string",
+      "title": "Handshell server",
+      "description": "Address of the Handshell web app",
+      "default": "https://handshell.onrender.com"
+    }
+  }
+}

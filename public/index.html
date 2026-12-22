@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Handshell</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Handshell</h1>
+    <p id="link" class="link"></p>
+  </header>
+
+  <main>
+    <section id="setup" hidden>
+      <h2>Get started</h2>
+      <p>Handshell needs access to Sign-Speak to translate your signing. Use one of these.</p>
+      <form id="invite-form">
+        <label for="invite">Invite code</label>
+        <div class="row">
+          <input id="invite" autocomplete="off" spellcheck="false" required>
+          <button class="primary">Use code</button>
+        </div>
+      </form>
+      <form id="key-form">
+        <label for="key">Your own Sign-Speak key</label>
+        <div class="row">
+          <input id="key" type="password" autocomplete="off" placeholder="s8k_sk_..." required>
+          <button class="primary">Use key</button>
+        </div>
+        <p class="note">Your key stays in this window and goes only to Sign-Speak. You will need it again next time.</p>
+      </form>
+    </section>
+
+    <section id="studio" hidden>
+      <div class="camera" id="camera">
+        <video id="video" autoplay muted playsinline></video>
+        <p id="camera-off">Camera is off</p>
+        <p id="status" class="status" role="status"></p>
+      </div>
+
+      <div class="row">
+        <button id="toggle" class="primary">Turn on camera</button>
+        <button id="manual" disabled>Start signing</button>
+      </div>
+
+      <label for="text" id="text-label">Translation</label>
+      <textarea id="text" rows="4" placeholder="Your translation appears here."></textarea>
+
+      <div id="review" hidden>
+        <div class="bar"><progress id="bar" max="1" value="0" aria-label="Time until sending"></progress></div>
+        <p id="countdown"></p>
+        <div class="row">
+          <button id="cancel">Cancel</button>
+          <button id="send" class="primary">Send now</button>
+        </div>
+      </div>
+
+      <div id="practice" hidden>
+        <p>Is this translation right?</p>
+        <div class="row">
+          <button id="right" class="primary">Right</button>
+          <button id="wrong">Wrong</button>
+        </div>
+        <form id="meant-form" hidden>
+          <label for="meant">What did you sign?</label>
+          <div class="row">
+            <input id="meant" autocomplete="off">
+            <button class="primary">Save</button>
+          </div>
+        </form>
+      </div>
+
+      <p id="message" class="message" role="status"></p>
+
+      <section id="results" hidden>
+        <h2>Results <span id="score"></span></h2>
+        <ol id="list"></ol>
+        <div class="row">
+          <button id="export">Download results</button>
+          <button id="clear">Clear</button>
+        </div>
+      </section>
+
+      <details>
+        <summary>Settings</summary>
+        <label for="seconds">Time to review before sending</label>
+        <select id="seconds">
+          <option value="3">3 seconds</option>
+          <option value="5">5 seconds</option>
+          <option value="10">10 seconds</option>
+        </select>
+        <p class="note">Spacebar starts and stops signing by hand. Esc cancels a message.</p>
+        <button id="forget">Change invite code or key</button>
+      </details>
+    </section>
+  </main>
+
+  <footer>Live video goes to Sign-Speak for translation. Handshell never saves video.</footer>
+</body>
+</html>

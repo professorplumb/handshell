@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { createApp } from '../server/app.js'
+import { Relay } from '../server/relay.js'
+
+const TOKEN = 'a'.repeat(64)
+const OTHER = 'b'.repeat(64)
+const KEY = 's8k_sk_private'
+const minted = []
+let server, base
+
+before(async () => {
+  server = createApp({
+    apiKey: KEY, inviteCode: 'let-me-in', mintsPerHour: 4,
+    relay: new Relay({ waitMs: 100 }),
+    fetchImpl: async (url, options) => {
+      minted.push({ url, options })
+      return Response.json({ client_secret: { value: 's8k_cs_x' }, ice_servers: [] }, { status: 201 })
+    },
+  }).listen(0, '127.0.0.1')
+  await new Promise(resolve => server.once('listening', resolve))
+  base = `http://127.0.0.1:${server.address().port}`
+})
+after(() => server.close())
+
+const call = (path, { token = TOKEN, body, ...options } = {}) => fetch(base + path, {
+  method: body ? 'POST' : 'GET',
+  headers: { authorization: `Bearer ${token}` },
+  body: body && JSON.stringify(body),
+  ...options,
+})
+
+test('a message reaches only its own session, and is dropped once acknowledged', async () => {
+  assert.equal((await call('/api/messages', { body: { text: 'early' } })).status, 409)
+  await call('/api/messages?after=0')
+  await call('/api/messages?after=0', { token: OTHER })
+
+  const waiting = call('/api/messages?after=0').then(r => r.json())
+  const { id } = await (await call('/api/messages', { body: { text: ' Fix the bug. ' } })).json()
+  assert.deepEqual(await waiting, { messages: [{ id, text: 'Fix the bug.' }] })
+
+  assert.deepEqual(await (await call('/api/messages?after=0', { token: OTHER })).json(), { messages: [] })
+  assert.equal((await (await call('/api/messages?after=0')).json()).messages.length, 1)
+  assert.deepEqual(await (await call(`/api/messages?after=${id}`)).json(), { messages: [] })
+
+  await call('/api/state', { body: { id, state: 'started' } })
+  assert.deepEqual(await (await call(`/api/status?id=${id}`)).json(), { online: true, state: 'started' })
+})
+
+test('ids keep rising after a server restart', async () => {
+  const relay = new Relay({ waitMs: 1 })
+  await relay.collect(TOKEN, 7)
+  assert.equal(relay.send(TOKEN, 'hello').id, 8)
+})
+
+test('bad input is refused', async () => {
+  assert.equal((await call('/api/status', { token: 'short' })).status, 401)
+  assert.equal((await call('/api/messages?after=-1')).status, 400)
+  assert.equal((await call('/api/messages', { body: { text: '' } })).status, 400)
+  assert.equal((await call('/api/messages', { body: { text: 'x'.repeat(5000) } })).status, 400)
+  assert.equal((await call('/api/messages', { body: { text: 'x'.repeat(50_000) } })).status, 413)
+  assert.equal((await call('/api/state', { body: { id: 1, state: 'other' } })).status, 400)
+})
+
+test('only the right invite gets a session, never the key, and attempts are limited', async () => {
+  assert.equal((await call('/api/secret', { body: { invite: 'wrong' } })).status, 403)
+  assert.equal(minted.length, 0)
+  const response = await call('/api/secret', { body: { invite: 'let-me-in' } })
+  const text = await response.text()
+  assert.equal(response.status, 201)
+  assert.ok(text.includes('s8k_cs_x') && !text.includes(KEY))
+  assert.equal(minted[0].options.headers.Authorization, `Bearer ${KEY}`)
+  await call('/api/secret', { body: { invite: 'wrong' } })
+  await call('/api/secret', { body: { invite: 'wrong' } })
+  assert.equal((await call('/api/secret', { body: { invite: 'let-me-in' } })).status, 429)
+})
+
+test('serves the page but no other files', async () => {
+  const page = await fetch(base + '/')
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get('content-security-policy'), /default-src 'none'/)
+  assert.equal((await fetch(base + '/healthz')).status, 200)
+  for (const path of ['/package.json', '/.env', '/..%2fpackage.json', '/server/app.js']) {
+    assert.equal((await fetch(base + path)).status, 404)
+  }
+})

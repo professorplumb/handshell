@@ -1,1 +1,8 @@
 docs/dev-plan.md
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+plugin/.claude-plugin/types/
+plugin/tsconfig.json

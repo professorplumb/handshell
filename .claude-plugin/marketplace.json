@@ -1,0 +1,7 @@
+{
+  "name": "handshell",
+  "owner": { "name": "Handshell" },
+  "plugins": [
+    { "name": "handshell", "source": "./plugin", "description": "Sign to Claude Code in ASL" }
+  ]
+}
