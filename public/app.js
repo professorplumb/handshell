@@ -108,7 +108,7 @@ function sendToAgent() {
 
   app.subscribe(({ state, event }) => {
     if (event.type === 'signs') review.signing(event.text)
-    if (event.type === 'translated') review.done(event.text)
+    if (event.type === 'translated') review.done(event.text, event.live)
     if (!isSigningOn(state)) review.hold()
   })
 
@@ -127,14 +127,16 @@ function sendToAgent() {
     $('review').hidden = !(phase in NOTES)
     $('cancel').disabled = $('send').disabled = phase === 'sent'
     $('bar').value = phase === 'countdown' ? left / seconds : 0
+    $('other').hidden = !review.other || phase === 'signing'
+    $('other').textContent = `Claude will also see the live version: ${review.other}`
     const note = NOTES[phase]?.(Math.ceil(left)) ?? ''
     if ($('countdown').textContent !== note) $('countdown').textContent = note
   }
 
-  async function send(text) {
+  async function send(text, other) {
     say('Sending...')
     try {
-      const { id } = await api('/api/messages', { method: 'POST', body: JSON.stringify({ text }) })
+      const { id } = await api('/api/messages', { method: 'POST', body: JSON.stringify({ text, other }) })
       say(`Sent: ${text}`)
       void follow(id, text)
     } catch (error) {

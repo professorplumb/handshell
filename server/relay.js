@@ -56,7 +56,7 @@ export class Relay {
     this.#expire(session)
     if (!session.queue.length) await this.#wait(session, signal)
     session.seen = this.#now()
-    return { status: 200, messages: session.queue.map(({ id, text }) => ({ id, text })) }
+    return { status: 200, messages: session.queue.map(({ id, text, other }) => ({ id, text, other })) }
   }
 
   #wait(session, signal) {
@@ -79,13 +79,14 @@ export class Relay {
     return !!session && this.#now() - session.seen < ONLINE_WINDOW
   }
 
-  send(token, text) {
+  /** `other` is a second reading of the same signing, if there was one. */
+  send(token, text, other = '') {
     if (!this.isOnline(token)) return { status: 409, error: 'not_connected' }
     const session = this.#get(token)
     this.#expire(session)
     if (session.queue.length >= MAX_QUEUE) return { status: 429, error: 'queue_full' }
     const id = session.nextId++
-    session.queue.push({ id, text, at: this.#now() })
+    session.queue.push({ id, text, other, at: this.#now() })
     session.states.set(id, 'sent')
     if (session.states.size > 50) session.states.delete(session.states.keys().next().value)
     session.wake?.()

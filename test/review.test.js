@@ -121,3 +121,31 @@ test('turning signing off holds a finished message and drops unfinished signing'
   assert.equal(review.text, 'Fix the bug.')
   assert.equal(review.phase, 'paused')
 })
+
+test('the live version goes along only when it says something different', t => {
+  const { tick } = setup(t)
+  const sent = []
+  const review = new Review({ onSend: (text, other) => sent.push([text, other]) })
+  review.done('How many files?', 'how many files')
+  tick(4000)
+  review.done('How many files do you have?', 'How many folders are there?')
+  tick(4000)
+  review.done('Fix the bug.')
+  review.done('Run the tests.', 'Run the test')
+  tick(4000)
+  assert.deepEqual(sent, [
+    ['How many files?', ''],
+    ['How many files do you have?', 'How many folders are there?'],
+    ['Fix the bug. Run the tests.', 'Fix the bug. Run the test'],
+  ])
+})
+
+test('pausing keeps the live version, and editing the text drops it', t => {
+  setup(t)
+  const review = new Review()
+  review.done('Open use off.', 'Open use of')
+  review.hold()
+  assert.equal(review.other, 'Open use of')
+  review.edit('Open useAuth.')
+  assert.equal(review.other, '')
+})

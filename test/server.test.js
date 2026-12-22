@@ -36,8 +36,8 @@ test('a message reaches only its own session, and is dropped once acknowledged',
   await call('/api/messages?after=0', { token: OTHER })
 
   const waiting = call('/api/messages?after=0').then(r => r.json())
-  const { id } = await (await call('/api/messages', { body: { text: ' Fix the bug. ' } })).json()
-  assert.deepEqual(await waiting, { messages: [{ id, text: 'Fix the bug.' }] })
+  const { id } = await (await call('/api/messages', { body: { text: ' Fix the bug. ', other: 'Fix the bugs.' } })).json()
+  assert.deepEqual(await waiting, { messages: [{ id, text: 'Fix the bug.', other: 'Fix the bugs.' }] })
 
   assert.deepEqual(await (await call('/api/messages?after=0', { token: OTHER })).json(), { messages: [] })
   assert.equal((await (await call('/api/messages?after=0')).json()).messages.length, 1)
@@ -59,6 +59,7 @@ test('bad input is refused', async () => {
   assert.equal((await call('/api/messages', { body: { text: '' } })).status, 400)
   assert.equal((await call('/api/messages', { body: { text: 'x'.repeat(5000) } })).status, 400)
   assert.equal((await call('/api/messages', { body: { text: 'x'.repeat(50_000) } })).status, 413)
+  assert.equal((await call('/api/messages', { body: { text: 'ok', other: 5 } })).status, 400)
   assert.equal((await call('/api/state', { body: { id: 1, state: 'other' } })).status, 400)
 })
 

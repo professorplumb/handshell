@@ -7,7 +7,7 @@ import { MAX_TEXT, Relay } from './relay.js'
 
 const PUBLIC = new URL('../public/', import.meta.url)
 const FILES = new Set([
-  'index.html', 'style.css', 'access.js', 'app.js', 'button.js', 'camera.js', 'log.js', 'phrases.js',
+  'index.html', 'style.css', 'access.js', 'app.js', 'button.js', 'camera.js', 'compare.js', 'log.js', 'phrases.js',
   'review.js', 'session.js', 'session-config.js', 'signspeak.js', 'state.js',
 ])
 const TYPES = {
@@ -115,11 +115,12 @@ export function createApp({
     },
     'POST /api/messages': async req => {
       const token = tokenOf(req)
-      const { text } = await readJson(req)
+      const { text, other = '' } = await readJson(req)
       if (typeof text !== 'string' || !text.trim() || text.length > MAX_TEXT) {
         throw new HttpError(400, 'invalid_text')
       }
-      const { status, ...body } = relay.send(token, text.trim())
+      if (typeof other !== 'string' || other.length > MAX_TEXT) throw new HttpError(400, 'invalid_other')
+      const { status, ...body } = relay.send(token, text.trim(), other.trim())
       return [status, body]
     },
     'POST /api/state': async req => {

@@ -1,3 +1,4 @@
+import { isSame } from './compare.js'
 import { save } from './log.js'
 
 const $ = id => document.getElementById(id)
@@ -20,7 +21,7 @@ export class Phrases {
 
   /** `live` is the last text shown while signing, which can beat the final one. */
   add(translation, live = '') {
-    const item = { translation, live: isSame(translation, live) ? '' : live, isLiveRight: false, isRight: null, meant: '', at: new Date().toISOString() }
+    const item = { translation, live: isSame(translation, live) ? '' : live.trim(), isLiveRight: false, isRight: null, meant: '', at: new Date().toISOString() }
     this.#items.push(item)
     this.#addRow(item)
     this.#changed()
@@ -63,9 +64,6 @@ export class Phrases {
     $('list').prepend(row)
   }
 }
-
-const plain = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-const isSame = (a, b) => !plain(b) || plain(a) === plain(b)
 
 function describe({ at, translation, live, isRight, isLiveRight, meant }) {
   const verdict = isRight === null ? 'NOT MARKED' : isRight ? 'RIGHT' : 'WRONG'

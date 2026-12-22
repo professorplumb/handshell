@@ -1,16 +1,28 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-type Message = { id: number; text: string }
+type Message = { id: number; text: string; other?: string }
 type Link = { server: string; token: string; lastId: number; isPolling: boolean; failures: number }
 
 const STOPPED = 'the session was stopped and nobody has sent input since'
 const DROPPED = 'was removed from the queue before it ran'
 
 const INTRO =
-  'Handshell is connected. The user will sign in ASL, and their messages will arrive marked ' +
-  '"[Signed in ASL]". They are machine-translated, so expect mistakes, especially in ' +
-  'fingerspelled names. Match unclear file and symbol names against the project. If a request ' +
-  'is ambiguous, or could destroy something, ask before acting. Reply in clear, plain English.'
+  `Handshell is connected. The user signs in ASL, and software interprets it live into English. Those messages start with "[Signed in ASL". You see the interpretation, not what the user actually signed.
+
+- A fluent, natural sentence can still be wrong. Real examples: "What does this project do?" arrived as "Is this project done?", and "How many files are in the project?" arrived as "How many files do you have?". Words can be swapped for similar signs, added or left out.
+- Fingerspelled names often turn into common words ("Iiaac" became "Isaac"). Match names of files, functions and people against the project.
+- Some messages include "Could also be:" with a second interpretation of the same signing. Neither one is a correction of the other. Both can be right, both can be wrong, and each may have caught a different part.
+- Use the project and the conversation to work out what the user most likely meant.
+- Start each reply by briefly showing how you understood the message, worked into the answer, so the user can spot a mistake. For example: "This project has 29 files."
+- If the meaning is unclear and the difference matters, ask a short question. Before deleting, overwriting, publishing or doing anything else hard to undo, confirm what they want.
+- Do not comment on the user's English or signing. Mistakes come from the software.
+- Reply in clear, plain English.`
+
+/** Marks a message as interpreted, with the second reading when there is one. */
+function prompt({ text, other }: Message): string {
+  const reading = other?.replace(/\s+/g, ' ').replace(/"/g, "'")
+  return `[Signed in ASL${reading ? `. Could also be: "${reading}"` : ''}] ${text}`
+}
 
 let link: Link | null = null
 let held: Message[] = []
@@ -36,7 +48,7 @@ async function deliver($: EngineInterface, to: Link, message: Message) {
   let reason = ''
   try {
     // Resolves when the turn starts, which can be long after this call.
-    const result = await $.prompt.submit({ text: `[Signed in ASL] ${message.text}`, asUser: true })
+    const result = await $.prompt.submit({ text: prompt(message), asUser: true })
     reason = result.drop ?? ''
   } catch (error) {
     reason = String(error)
@@ -80,7 +92,7 @@ async function poll($: EngineInterface) {
 async function openPage($: EngineInterface, url: string): Promise<boolean> {
   const attempts = [
     // A small Chrome window with no tabs, beside the terminal.
-    ['open', '-na', 'Google Chrome', '--args', `--app=${url}`, '--window-size=440,820'],
+    ['open', '-na', 'Google Chrome', '--args', `--app=${url}`, '--window-size=440,860'],
     ['open', url],
     ['xdg-open', url],
   ]
