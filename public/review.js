@@ -1,11 +1,15 @@
 /**
  * Decides when a translated message is sent. No DOM, so it can be tested.
  *
- * idle -> signing -> countdown -> (send) -> idle
+ * idle -> signing -> countdown -> sent -> idle
  * Signing again during the countdown pauses it, then adds to the message.
  */
+const TICK_MS = 100
+const SENT_MS = 600
+
 export class Review {
   #timer = null
+  #endsAt = 0
 
   constructor({ seconds = 3, onChange = () => {}, onSend = () => {} } = {}) {
     Object.assign(this, { seconds, onChange, onSend })
@@ -40,17 +44,19 @@ export class Review {
     if (!this.text) return this.#set('idle')
     if (this.isEditing) return this.#set('paused')
     this.left = this.seconds
+    this.#endsAt = Date.now() + this.seconds * 1000
     this.#set('countdown')
     this.#tick()
   }
 
+  // Reads the clock, because browsers slow down timers in covered windows.
   #tick() {
     this.#timer = setTimeout(() => {
-      this.left -= 1
-      if (this.left <= 0) return this.send()
+      this.left = Math.max(0, (this.#endsAt - Date.now()) / 1000)
+      if (!this.left) return this.send()
       this.onChange(this)
       this.#tick()
-    }, 1000)
+    }, TICK_MS)
   }
 
   /** Signing was turned off: drop unfinished signing, and wait for the person. */
@@ -69,7 +75,8 @@ export class Review {
   send() {
     const text = this.text.trim()
     if (!text || this.phase === 'signing') return
-    this.#reset()
+    this.#reset('sent')
+    this.#timer = setTimeout(() => this.#set('idle'), SENT_MS)
     this.onSend(text)
   }
 
@@ -77,9 +84,9 @@ export class Review {
     this.#reset()
   }
 
-  #reset() {
+  #reset(phase = 'idle') {
     this.#stopTimer()
     Object.assign(this, { text: '', live: '', left: 0, isEditing: false })
-    this.#set('idle')
+    this.#set(phase)
   }
 }

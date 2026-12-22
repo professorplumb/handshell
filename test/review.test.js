@@ -3,10 +3,10 @@ import { test } from 'node:test'
 import { Review } from '../public/review.js'
 
 function setup(t) {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
   const sent = []
   const review = new Review({ onSend: text => sent.push(text) })
-  return { review, sent, tick: ms => { for (let i = 0; i < ms; i += 1000) t.mock.timers.tick(1000) } }
+  return { review, sent, tick: ms => { for (let i = 0; i < ms; i += 100) t.mock.timers.tick(100) } }
 }
 
 test('sends after three seconds, once', t => {
@@ -19,6 +19,44 @@ test('sends after three seconds, once', t => {
   tick(5000)
   assert.deepEqual(sent, ['Fix the bug.'])
   assert.equal(review.phase, 'idle')
+})
+
+test('the countdown runs down to zero, then shows as sent for a moment', t => {
+  const { review, sent, tick } = setup(t)
+  review.done('Fix the bug.')
+  tick(2900)
+  assert.ok(review.left > 0 && review.left <= 0.1)
+  assert.deepEqual(sent, [])
+  tick(100)
+  assert.deepEqual(sent, ['Fix the bug.'])
+  assert.equal(review.phase, 'sent')
+  review.send()
+  tick(600)
+  assert.equal(review.phase, 'idle')
+  assert.equal(sent.length, 1)
+})
+
+test('pressing a button in the last moment stops the clock', t => {
+  const { review, sent, tick } = setup(t)
+  review.done('Delete it.')
+  tick(2900)
+  review.hold()
+  tick(5000)
+  assert.deepEqual(sent, [])
+  review.cancel()
+  assert.equal(review.phase, 'idle')
+})
+
+test('signing right after sending starts a new message', t => {
+  const { review, sent, tick } = setup(t)
+  review.done('One.')
+  tick(3000)
+  review.signing('Two')
+  tick(1000)
+  assert.equal(review.phase, 'signing')
+  review.done('Two.')
+  tick(3000)
+  assert.deepEqual(sent, ['One.', 'Two.'])
 })
 
 test('cancel stops the countdown', t => {

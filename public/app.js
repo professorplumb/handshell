@@ -112,16 +112,23 @@ function sendToAgent() {
     if (!isSigningOn(state)) review.hold()
   })
 
+  // The review controls show in these phases only.
+  const NOTES = {
+    countdown: left => `Sending in ${left}. Sign again to add more.`,
+    paused: () => 'Paused. Send it when you are ready.',
+    sent: () => 'Sending...',
+  }
+
   function draw() {
     const { phase, text, live, left, seconds } = review
     const shown = [text, live].filter(Boolean).join(' ')
     if ($('text').value !== shown) $('text').value = shown
     $('text').readOnly = phase === 'signing'
-    $('review').hidden = phase !== 'countdown' && phase !== 'paused'
+    $('review').hidden = !(phase in NOTES)
+    $('cancel').disabled = $('send').disabled = phase === 'sent'
     $('bar').value = phase === 'countdown' ? left / seconds : 0
-    $('countdown').textContent = phase === 'countdown'
-      ? `Sending in ${left}. Sign again to add more.`
-      : 'Paused. Send it when you are ready.'
+    const note = NOTES[phase]?.(Math.ceil(left)) ?? ''
+    if ($('countdown').textContent !== note) $('countdown').textContent = note
   }
 
   async function send(text) {
@@ -167,6 +174,11 @@ function sendToAgent() {
 
   $('text').onfocus = () => { if (review.phase === 'countdown') review.hold() }
   $('text').oninput = () => review.edit($('text').value)
+  // A click counts only on release, so stop the clock as soon as a button is pressed.
+  for (const button of [$('cancel'), $('send')]) {
+    button.onpointerdown = () => review.hold()
+    button.onkeydown = e => { if (e.key === ' ') review.hold() }
+  }
   $('cancel').onclick = () => { review.cancel(); say('Message canceled.') }
   $('send').onclick = () => review.send()
   $('review-setting').hidden = false
