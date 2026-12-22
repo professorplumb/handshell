@@ -1,4 +1,4 @@
-import { API, MINT_BODY, MINT_HEADERS } from './session-config.js'
+import { API, MINT_BODY, MINT_HEADERS } from '../common/session-config.js'
 
 // Private values arrive in the fragment, which is never sent to a server.
 const hash = new URLSearchParams(location.hash.slice(1))

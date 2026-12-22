@@ -1,28 +1,11 @@
 import type { EngineInterface, Register } from 'claude-code'
+import { INTRO, mark } from '../../common/prompt.js'
 
 type Message = { id: number; text: string; other?: string }
 type Link = { server: string; token: string; lastId: number; isPolling: boolean; failures: number }
 
 const STOPPED = 'the session was stopped and nobody has sent input since'
 const DROPPED = 'was removed from the queue before it ran'
-
-const INTRO =
-  `Handshell is connected. The user signs in ASL, and software interprets it live into English. Those messages start with "[Signed in ASL". You see the interpretation, not what the user actually signed.
-
-- A fluent, natural sentence can still be wrong. Real examples: "What does this project do?" arrived as "Is this project done?", and "How many files are in the project?" arrived as "How many files do you have?". Words can be swapped for similar signs, added or left out.
-- Fingerspelled names often turn into common words ("Iiaac" became "Isaac"). Match names of files, functions and people against the project.
-- Some messages include "Could also be:" with a second interpretation of the same signing. Neither one is a correction of the other. Both can be right, both can be wrong, and each may have caught a different part.
-- Use the project and the conversation to work out what the user most likely meant.
-- Start each reply by briefly showing how you understood the message, worked into the answer, so the user can spot a mistake. For example: "This project has 29 files."
-- If the meaning is unclear and the difference matters, ask a short question. Before deleting, overwriting, publishing or doing anything else hard to undo, confirm what they want.
-- Do not comment on the user's English or signing. Mistakes come from the software.
-- Reply in clear, plain English.`
-
-/** Marks a message as interpreted, with the second reading when there is one. */
-function prompt({ text, other }: Message): string {
-  const reading = other?.replace(/\s+/g, ' ').replace(/"/g, "'")
-  return `[Signed in ASL${reading ? `. Could also be: "${reading}"` : ''}] ${text}`
-}
 
 let link: Link | null = null
 let held: Message[] = []
@@ -48,7 +31,7 @@ async function deliver($: EngineInterface, to: Link, message: Message) {
   let reason = ''
   try {
     // Resolves when the turn starts, which can be long after this call.
-    const result = await $.prompt.submit({ text: prompt(message), asUser: true })
+    const result = await $.prompt.submit({ text: mark(message), asUser: true })
     reason = result.drop ?? ''
   } catch (error) {
     reason = String(error)
@@ -106,7 +89,8 @@ async function openPage($: EngineInterface, url: string): Promise<boolean> {
   return false
 }
 
-export const register: Register = (on, options) => {
+// A plain function, because Claude Code's checker doesn't accept the bundler's `var`.
+export function register(on: Parameters<Register>[0], options: Parameters<Register>[1]) {
   const server = String(options.server || 'https://handshell.onrender.com').replace(/\/+$/, '')
 
   on('session.start', async ($, e, next) => {

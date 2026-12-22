@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Review } from '../public/review.js'
+import { Review } from '../src/common/review.js'
 
 function setup(t) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })

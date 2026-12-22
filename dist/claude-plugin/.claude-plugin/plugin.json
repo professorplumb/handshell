@@ -1,6 +1,5 @@
 {
   "name": "handshell",
-  "version": "0.1.0",
   "description": "Sign to Claude Code in ASL",
   "userConfig": {
     "server": {

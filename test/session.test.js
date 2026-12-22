@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clean } from '../public/session.js'
+import { clean } from '../src/common/session.js'
 
 test('hides caption credits, and nothing else', () => {
   for (const text of ['Captioned by aslcaptions.com', 'Captioned by aslcaptions.', 'Captioned by aslcaptions', 'Captioned by']) {

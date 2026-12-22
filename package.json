@@ -5,10 +5,17 @@
   "description": "Sign to your coding agent in ASL",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "start": "node src/server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch src/server/index.js",
+    "build": "node scripts/build.js",
+    "build:watch": "node scripts/build.js --watch",
     "test": "node --test 'test/*.test.js'"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

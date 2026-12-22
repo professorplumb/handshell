@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { createApp } from '../server/app.js'
-import { Relay } from '../server/relay.js'
+import { createApp } from '../src/server/app.js'
+import { Relay } from '../src/server/relay.js'
 
 const TOKEN = 'a'.repeat(64)
 const OTHER = 'b'.repeat(64)
@@ -81,7 +81,24 @@ test('serves the page but no other files', async () => {
   assert.equal(page.status, 200)
   assert.match(page.headers.get('content-security-policy'), /default-src 'none'/)
   assert.equal((await fetch(base + '/healthz')).status, 200)
-  for (const path of ['/package.json', '/.env', '/..%2fpackage.json', '/server/app.js']) {
+  for (const path of ['/package.json', '/.env', '/..%2fpackage.json', '/server/app.js', '/common', '/common/../server/app.js', '/common/%2e%2e/server/app.js']) {
     assert.equal((await fetch(base + path)).status, 404)
   }
+})
+
+test('the page can load everything it imports', async () => {
+  const seen = new Set()
+  async function load(path) {
+    if (seen.has(path)) return
+    seen.add(path)
+    const response = await fetch(base + path)
+    assert.equal(response.status, 200, path)
+    const code = await response.text()
+    for (const [, name] of code.matchAll(/^import .* from '(\..+)'$/gm)) {
+      await load(new URL(name, base + path).pathname)
+    }
+  }
+  await load('/style.css')
+  await load('/app.js')
+  assert.ok(seen.has('/common/state.js'))
 })

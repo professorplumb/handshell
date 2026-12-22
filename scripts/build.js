@@ -1,0 +1,64 @@
+import { cp, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { context } from 'esbuild'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const { version } = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'))
+
+/**
+ * One entry per thing people install. `code` is bundled, so shared code from
+ * src/common ends up inside. `files` are copied as they are.
+ * To add a target, such as codex-cli: make src/<name>/ and list it here.
+ */
+export const TARGETS = {
+  'claude-plugin': {
+    code: ['hooks/register.ts'],
+    files: ['.claude-plugin/plugin.json', 'hooks/hooks.json'],
+  },
+  'chrome-extension': {
+    code: ['background.js', 'panel.js'],
+    files: ['panel.html', 'panel.css'],
+    async finish(out, src) {
+      const manifest = JSON.parse(await readFile(join(src, 'manifest.json'), 'utf8'))
+      await writeFile(join(out, 'manifest.json'), JSON.stringify({ ...manifest, version }, null, 2) + '\n')
+    },
+  },
+}
+
+export async function build({ outDir = join(ROOT, 'dist'), watch = false } = {}) {
+  for (const [name, { code, files, finish }] of Object.entries(TARGETS)) {
+    const src = join(ROOT, 'src', name)
+    const out = join(outDir, name)
+    const copy = async () => {
+      for (const file of files) await cp(join(src, file), join(out, file))
+      await finish?.(out, src)
+    }
+    // Watching keeps the folder, so a running Claude Code or Chrome doesn't lose it.
+    if (!watch) for (const file of [...code.map(f => f.replace(/\.ts$/, '.js')), ...files]) await rm(join(out, file), { force: true })
+    const bundler = await context({
+      absWorkingDir: ROOT,
+      entryPoints: code.map(file => join(src, file)),
+      outdir: out,
+      outbase: src,
+      bundle: true,
+      format: 'esm',
+      target: 'es2023',
+      charset: 'utf8',
+      logLevel: 'warning',
+      tsconfigRaw: '{}', // The real one needs types that Claude Code writes.
+      plugins: [{ name: 'copy', setup: b => { b.onEnd(copy) } }],
+    })
+    if (watch) await bundler.watch()
+    else {
+      await bundler.rebuild()
+      await bundler.dispose()
+    }
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const watch = process.argv.includes('--watch')
+  await build({ watch })
+  console.log(watch ? 'Watching src/ (restart after changing html, css or json files)' : 'Built dist/')
+}

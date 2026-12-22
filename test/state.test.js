@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
-import { readdir } from 'node:fs/promises'
 import { test } from 'node:test'
-import { createApp } from '../server/app.js'
-import { App, TRANSITIONS, isCameraOn, isSigningOn } from '../public/state.js'
+import { App, TRANSITIONS, isCameraOn, isSigningOn } from '../src/common/state.js'
 
 const run = (...events) => {
   const app = new App()
@@ -42,15 +40,4 @@ test('events sent by a listener run in order, after the current one', () => {
   app.subscribe(({ state }) => seen.push(state))
   app.dispatch('hand')
   assert.deepEqual(seen, ['off', 'starting', 'listening'])
-})
-
-test('the server serves every page file', async () => {
-  const server = createApp().listen(0, '127.0.0.1')
-  await new Promise(resolve => server.once('listening', resolve))
-  for (const name of await readdir(new URL('../public/', import.meta.url))) {
-    const response = await fetch(`http://127.0.0.1:${server.address().port}/${name}`)
-    assert.equal(response.status, 200, name)
-    await response.text()
-  }
-  server.close()
 })

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Handshell",
+  "description": "Sign to AI assistants in ASL",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Open Handshell" },
+  "side_panel": { "default_path": "panel.html" }
+}

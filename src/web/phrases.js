@@ -1,5 +1,5 @@
-import { isSame } from './compare.js'
-import { save } from './log.js'
+import { isSame } from '../common/compare.js'
+import { save } from '../common/log.js'
 
 const $ = id => document.getElementById(id)
 

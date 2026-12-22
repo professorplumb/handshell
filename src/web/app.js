@@ -1,11 +1,11 @@
 import { api, forgetAccess, hasAccess, isPractice, mint, useInvite, useKey } from './access.js'
-import { toggleButton } from './button.js'
-import { Camera } from './camera.js'
-import { record, recordSignSpeak, saveLog } from './log.js'
+import { toggleButton } from '../common/button.js'
+import { Camera } from '../common/camera.js'
+import { record, recordSignSpeak, saveLog } from '../common/log.js'
 import { Phrases } from './phrases.js'
-import { Review } from './review.js'
-import { Session } from './session.js'
-import { App, isCameraOn, isConnected, isSigningOn } from './state.js'
+import { Review } from '../common/review.js'
+import { Session } from '../common/session.js'
+import { App, isCameraOn, isConnected, isSigningOn } from '../common/state.js'
 
 const $ = id => document.getElementById(id)
 

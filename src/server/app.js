@@ -1,15 +1,18 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
-import { API, MINT_BODY, MINT_HEADERS } from '../public/session-config.js'
+import { API, MINT_BODY, MINT_HEADERS } from '../common/session-config.js'
 import { MAX_TEXT, Relay } from './relay.js'
 
-const PUBLIC = new URL('../public/', import.meta.url)
-const FILES = new Set([
-  'index.html', 'style.css', 'access.js', 'app.js', 'button.js', 'camera.js', 'compare.js', 'log.js', 'phrases.js',
-  'review.js', 'session.js', 'session-config.js', 'signspeak.js', 'state.js',
-])
+// The page's own files are served at /, and shared code at /common/. A browser
+// resolves "../common/x.js" from /app.js to /common/x.js, so nothing needs a build.
+const FILES = new Map()
+for (const [prefix, folder] of [['', '../web/'], ['common/', '../common/']]) {
+  const url = new URL(folder, import.meta.url)
+  for (const name of readdirSync(url)) FILES.set(prefix + name, new URL(name, url))
+}
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -140,8 +143,8 @@ export function createApp({
 
   async function serveFile(res, path) {
     const name = path === '/' ? 'index.html' : path.slice(1)
-    if (!FILES.has(name)) throw new HttpError(404, 'not_found')
-    const body = await readFile(new URL(name, PUBLIC))
+    if (!FILES.has(name) || !TYPES[extname(name)]) throw new HttpError(404, 'not_found')
+    const body = await readFile(FILES.get(name))
     res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[extname(name)], 'Cache-Control': 'no-cache' })
     res.end(body)
   }

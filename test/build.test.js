@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+import { build } from '../scripts/build.js'
+import { mark } from '../src/common/prompt.js'
+
+// People install straight from dist/, so it has to be committed and current.
+test('dist is up to date (if this fails, run pnpm build)', async t => {
+  const fresh = await mkdtemp(join(tmpdir(), 'handshell-'))
+  t.after(() => rm(fresh, { recursive: true }))
+  await build({ outDir: fresh })
+  const files = (await readdir(fresh, { recursive: true, withFileTypes: true })).filter(f => f.isFile())
+  assert.ok(files.length >= 7)
+  for (const file of files) {
+    const path = join(file.parentPath, file.name).slice(fresh.length + 1)
+    const committed = await readFile(fileURLToPath(new URL(`../dist/${path}`, import.meta.url)), 'utf8')
+    assert.equal(committed, await readFile(join(fresh, path), 'utf8'), path)
+  }
+})
+
+test('messages are marked as signed, with a second reading when there is one', () => {
+  assert.equal(mark({ text: 'Fix it.' }), '[Signed in ASL] Fix it.')
+  assert.equal(mark({ text: 'Fix it.', other: 'Fix\n"that".' }), `[Signed in ASL. Could also be: "Fix 'that'."] Fix it.`)
+})
