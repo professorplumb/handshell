@@ -1,13 +1,18 @@
 import { isSigningOn } from './state.js'
+import { MINT_BODY } from './session-config.js'
 import { SignSpeak } from './signspeak.js'
 
 const QUEUE_NOTICE_MS = 8000
 const NO_RESULT_MS = 10_000
-const NO_WORDS_MS = 3000
 const IDLE_MS = 5 * 60_000
+// Video from just before signing was noticed, so the first sign isn't lost.
+// Sign-Speak's own automatic start appeared to use about this much.
+const PREROLL_MS = 2500
+const FPS = MINT_BODY.session.slr.fps
 
 /**
  * Connects to Sign-Speak while signing is on, and turns its events into ours.
+ * Sign-Speak says when hands start and stop; we decide when a phrase ends.
  *
  * Every time signing turns on, this opens a new connection. Holding one open
  * without video looked faster, but recognition did not resume afterwards.
@@ -17,13 +22,15 @@ export class Session {
   #camera
   #mint
   #log
+  #pauseMs
   #run = null
 
-  constructor(app, { camera, mint, log }) {
+  constructor(app, { camera, mint, log, pauseMs }) {
     this.#app = app
     this.#camera = camera
     this.#mint = mint
     this.#log = log
+    this.#pauseMs = pauseMs
     app.subscribe(({ state }) => {
       if (isSigningOn(state) && !this.#run) void this.#start()
       if (!isSigningOn(state) && this.#run) this.#stop()
@@ -31,7 +38,7 @@ export class Session {
   }
 
   async #start() {
-    const run = (this.#run = { timers: {}, isSigning: false, hasWords: false, connection: null })
+    const run = (this.#run = { timers: {}, isOpen: false, hasPreroll: true, stoppedAt: 0, live: '', connection: null })
     const isCurrent = () => this.#run === run
     try {
       const stream = await this.#camera.ready
@@ -77,30 +84,60 @@ export class Session {
         return
       case 'session.admitted':
         clearTimeout(run.timers.queue)
+        run.stoppedAt = performance.now()
         return this.#app.dispatch('ready')
-      case 'slr.started':
-        return this.#signs(run)
+      case 'error':
+        // Its limit isn't documented: if ours is refused, start without it.
+        if (event.error?.code === 'invalid_parameter' && run.isOpen && run.hasPreroll) {
+          run.hasPreroll = false
+          this.#send(run, 'slr.start')
+        }
+        return
       case 'sign_activity_detection.activity':
-        run.isSigning = event.state === 'signing'
-        if (run.isSigning) return this.#signs(run)
-        return this.#awaitResult(run)
-      case 'slr.stopped':
-        return this.#awaitResult(run)
+        return event.state === 'signing' ? this.#begin(run) : this.#pause(run)
       case 'slr.transcript.delta':
+        run.live = event.text
         return this.#signs(run, event.text)
       case 'slr.transcript.done':
         clearTimeout(run.timers.result)
-        run.hasWords = false
         this.#rest(run)
-        this.#app.dispatch('translated', { text: event.text })
+        this.#app.dispatch('translated', { text: event.text, live: run.live })
+        run.live = ''
         // The next phrase can start before the last one's translation arrives.
-        if (run.isSigning) this.#app.dispatch('signs')
+        if (run.isOpen) this.#app.dispatch('signs')
     }
+  }
+
+  #send(run, type, fields) {
+    this.#log({ type, ...fields }, 'sent')
+    run.connection.send(type, fields)
+  }
+
+  #begin(run) {
+    clearTimeout(run.timers.pause)
+    if (!run.isOpen) {
+      run.isOpen = true
+      // Never reach back into the previous phrase.
+      const ms = Math.min(PREROLL_MS, performance.now() - run.stoppedAt)
+      const preroll_frames = Math.round((ms * FPS) / 1000)
+      this.#send(run, 'slr.start', run.hasPreroll ? { preroll_frames } : {})
+    }
+    this.#signs(run)
+  }
+
+  /** Hands stopped. Keep reading for a moment, in case it's only a pause. */
+  #pause(run) {
+    if (!run.isOpen) return
+    this.#timer(run, 'pause', this.#pauseMs(), () => {
+      run.isOpen = false
+      run.stoppedAt = performance.now()
+      this.#send(run, 'slr.stop')
+      this.#awaitResult(run)
+    })
   }
 
   #signs(run, text = '') {
     clearTimeout(run.timers.result)
-    run.hasWords ||= !!text
     this.#rest(run)
     this.#app.dispatch('signs', { text })
   }
@@ -108,7 +145,6 @@ export class Session {
   // Some movement isn't signing, and gets no translation.
   #awaitResult(run) {
     if (this.#app.state !== 'reading') return
-    const wait = run.hasWords ? NO_RESULT_MS : NO_WORDS_MS
-    this.#timer(run, 'result', wait, () => this.#app.dispatch('translated', { text: '' }))
+    this.#timer(run, 'result', NO_RESULT_MS, () => this.#app.dispatch('translated', { text: '' }))
   }
 }

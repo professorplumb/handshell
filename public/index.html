@@ -70,6 +70,13 @@
 
       <details>
         <summary>Settings</summary>
+        <label for="pause">Pause that ends a phrase</label>
+        <select id="pause">
+          <option value="0">Short</option>
+          <option value="1000">Medium</option>
+          <option value="2000">Long</option>
+        </select>
+        <p class="note">Choose a longer pause if your phrases get cut off.</p>
         <div id="review-setting" hidden>
         <label for="seconds">Time to review before sending</label>
         <select id="seconds">
@@ -91,9 +98,11 @@
   <template id="phrase-row">
     <li>
       <p></p>
+      <p class="live" hidden></p>
       <div class="row">
         <button>Right</button>
         <button>Wrong</button>
+        <button hidden>Live was right</button>
       </div>
       <label hidden>What did you sign? <input autocomplete="off"></label>
     </li>

@@ -13,7 +13,8 @@ export const MINT_BODY = {
       model: 'iris.5.glance',
       fps: 30,
       interim: { model: 'iris.5.glimpse', rate_hz: 3 },
-      sign_activity_detection: { enabled: true, autotrigger: true },
+      // We start and stop recognition ourselves, to allow for pauses.
+      sign_activity_detection: { enabled: true, autotrigger: false },
     },
   },
 }

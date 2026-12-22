@@ -73,6 +73,7 @@ progress { width: 100%; height: 12px; margin-top: 10px; accent-color: var(--acce
 ul { list-style: none; padding: 0; }
 li { margin: 10px 0; padding: 10px 14px; overflow-wrap: anywhere; background: var(--panel); border-radius: 8px; }
 li p { margin: 0; font-size: 19px; }
+li .live { color: var(--soft); font-size: 16px; }
 li input { width: 100%; margin-top: 6px; background: var(--bg); }
 li button { background: var(--bg); padding: 6px 14px; }
 li button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }

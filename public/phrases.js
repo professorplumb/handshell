@@ -18,8 +18,9 @@ export class Phrases {
     this.#changed()
   }
 
-  add(translation) {
-    const item = { translation, isRight: null, meant: '', at: new Date().toISOString() }
+  /** `live` is the last text shown while signing, which can beat the final one. */
+  add(translation, live = '') {
+    const item = { translation, live: isSame(translation, live) ? '' : live, isLiveRight: false, isRight: null, meant: '', at: new Date().toISOString() }
     this.#items.push(item)
     this.#addRow(item)
     this.#changed()
@@ -36,30 +37,41 @@ export class Phrases {
   // Only adds a row, so a new phrase never disturbs what someone is typing.
   #addRow(item) {
     const row = $('phrase-row').content.firstElementChild.cloneNode(true)
-    const [right, wrong] = row.querySelectorAll('button')
+    const [right, wrong, liveRight] = row.querySelectorAll('button')
     const meant = row.querySelector('label')
     const input = row.querySelector('input')
     const draw = () => {
       right.setAttribute('aria-pressed', item.isRight === true)
-      wrong.setAttribute('aria-pressed', item.isRight === false)
-      meant.hidden = item.isRight !== false
+      wrong.setAttribute('aria-pressed', item.isRight === false && !item.isLiveRight)
+      liveRight.setAttribute('aria-pressed', !!item.isLiveRight)
+      meant.hidden = item.isRight !== false || !!item.isLiveRight
     }
-    const mark = isRight => {
-      item.isRight = isRight
+    const mark = (isRight, isLiveRight = false) => {
+      Object.assign(item, { isRight, isLiveRight })
       draw()
       this.#changed()
     }
     row.querySelector('p').textContent = item.translation
+    row.querySelector('.live').textContent = `Live version: ${item.live}`
+    row.querySelector('.live').hidden = liveRight.hidden = !item.live
     input.value = item.meant
     input.oninput = () => { item.meant = input.value; this.#changed() }
     right.onclick = () => mark(true)
     wrong.onclick = () => { mark(false); input.focus() }
+    liveRight.onclick = () => mark(false, true)
     draw()
     $('list').prepend(row)
   }
 }
 
-function describe({ at, translation, isRight, meant }) {
+const plain = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const isSame = (a, b) => !plain(b) || plain(a) === plain(b)
+
+function describe({ at, translation, live, isRight, isLiveRight, meant }) {
   const verdict = isRight === null ? 'NOT MARKED' : isRight ? 'RIGHT' : 'WRONG'
-  return `${at}  ${verdict}: ${translation}${isRight === false && meant ? ` (signed: ${meant})` : ''}`
+  const notes = [
+    isRight === false && !isLiveRight && meant && `signed: ${meant}`,
+    live && `live version${isLiveRight ? ', RIGHT' : ''}: ${live}`,
+  ].filter(Boolean)
+  return `${at}  ${verdict}: ${translation}${notes.map(note => ` (${note})`).join('')}`
 }

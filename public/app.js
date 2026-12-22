@@ -39,8 +39,11 @@ app.subscribe(({ state, previous, event }) => {
 
 // ---- Camera and connection ----
 
+$('pause').value = localStorage.getItem('pause') ?? '1000'
+$('pause').onchange = () => localStorage.setItem('pause', $('pause').value)
+
 const camera = new Camera(app, $('video'))
-new Session(app, { camera, mint, log: recordSignSpeak })
+new Session(app, { camera, mint, log: recordSignSpeak, pauseMs: () => Number($('pause').value) })
 
 // ---- Components ----
 
@@ -89,7 +92,7 @@ function practice() {
   app.subscribe(({ state, event }) => {
     if (event.type === 'translated' && event.text.trim()) {
       last = event.text.trim()
-      phrases.add(last)
+      phrases.add(last, event.live)
     }
     if (state === 'reading' && event.text) $('text').value = event.text
     else if (state !== 'reading') $('text').value = last

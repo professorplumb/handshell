@@ -80,6 +80,11 @@ export class SignSpeak {
     }).catch(() => {})
   }
 
+  send(type, fields = {}) {
+    if (this.#events?.readyState !== 'open') return
+    this.#events.send(JSON.stringify({ ...fields, type, event_id: crypto.randomUUID() }))
+  }
+
   #hangUp() {
     if (!this.#callUrl) return
     fetch(this.#callUrl, {

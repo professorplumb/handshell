@@ -6,9 +6,9 @@ export function record(source, detail) {
   if (entries.length > 5000) entries.shift()
 }
 
-export function recordSignSpeak({ type, item_id, text, state, reason, queue_position, confidence, usage, error }) {
-  record('sign-speak', {
-    type, item_id, text, state, reason, queue_position, confidence, usage,
+export function recordSignSpeak({ type, item_id, text, state, reason, queue_position, confidence, usage, error, preroll_frames }, source = 'sign-speak') {
+  record(source, {
+    type, item_id, text, state, reason, queue_position, confidence, usage, preroll_frames,
     error: error && { code: error.code, message: error.message },
   })
 }
