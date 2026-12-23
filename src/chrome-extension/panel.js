@@ -1,7 +1,6 @@
 /** The panel beside the chat: everything the person sees and controls. */
 import { toggleButton } from '../common/button.js'
 import { Camera } from '../common/camera.js'
-import { mark } from '../common/prompt.js'
 import { App, isCameraOn } from '../common/state.js'
 import { siteFor } from './sites.js'
 
@@ -69,7 +68,7 @@ const INSERT_ERRORS = {
 
 $('message-form').onsubmit = async e => {
   e.preventDefault()
-  const text = mark({ text: $('text').value.trim() })
+  const text = $('text').value.trim()
   const { ok, error } = await chrome.runtime.sendMessage({ type: 'insert', tabId, text })
   say(ok ? 'Added to the chat box. Press Send there when you are ready.' : INSERT_ERRORS[error] ?? 'Something went wrong. Try again.')
 }

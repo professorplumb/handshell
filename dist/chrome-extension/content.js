@@ -1,3 +1,10 @@
+// src/common/prompt.js
+var isMarked = (text) => text.includes("[Signed in ASL");
+function mark({ text, other }) {
+  const reading = other?.replace(/\s+/g, " ").replace(/"/g, "'");
+  return `[Signed in ASL${reading ? `. Could also be: "${reading}"` : ""}] ${text}`;
+}
+
 // src/chrome-extension/sites.js
 var ANY_TEXTBOX = '[contenteditable="true"][role="textbox"]';
 var SITES = [
@@ -29,10 +36,11 @@ function moveCursorToEnd(input) {
   selection.selectAllChildren(input);
   selection.collapseToEnd();
 }
-async function insert(text) {
+async function insert(signed) {
   const input = findInput();
   if (!input) return { error: "no_chat_box" };
   const before = read(input);
+  const text = isMarked(before) ? signed : mark({ text: signed });
   moveCursorToEnd(input);
   document.execCommand("insertText", false, before ? ` ${text}` : text);
   await new Promise((resolve) => setTimeout(resolve, 50));

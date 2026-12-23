@@ -106,12 +106,6 @@ var Camera = class {
   }
 };
 
-// src/common/prompt.js
-function mark({ text, other }) {
-  const reading = other?.replace(/\s+/g, " ").replace(/"/g, "'");
-  return `[Signed in ASL${reading ? `. Could also be: "${reading}"` : ""}] ${text}`;
-}
-
 // src/chrome-extension/sites.js
 var ANY_TEXTBOX = '[contenteditable="true"][role="textbox"]';
 var SITES = [
@@ -177,7 +171,7 @@ var INSERT_ERRORS = {
 };
 $("message-form").onsubmit = async (e) => {
   e.preventDefault();
-  const text = mark({ text: $("text").value.trim() });
+  const text = $("text").value.trim();
   const { ok, error } = await chrome.runtime.sendMessage({ type: "insert", tabId, text });
   say(ok ? "Added to the chat box. Press Send there when you are ready." : INSERT_ERRORS[error] ?? "Something went wrong. Try again.");
 };

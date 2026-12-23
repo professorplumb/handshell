@@ -10,6 +10,9 @@ export const INTRO = `Handshell is connected. The user signs in ASL, and softwar
 - Do not comment on the user's English or signing. Mistakes come from the software.
 - Reply in clear, plain English.`
 
+/** Is there already a marked message in this text? */
+export const isMarked = text => text.includes('[Signed in ASL')
+
 /**
  * Marks a message as interpreted, with the second reading when there is one.
  * @param {{ text: string, other?: string }} message
