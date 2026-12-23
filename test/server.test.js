@@ -98,7 +98,7 @@ test('the page can load everything it imports', async () => {
       await load(new URL(name, base + path).pathname)
     }
   }
-  await load('/style.css')
+  await load('/common/style.css')
   await load('/app.js')
   assert.ok(seen.has('/common/state.js'))
 })

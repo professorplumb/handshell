@@ -31,7 +31,21 @@ To update: `claude plugin marketplace update handshell`, then `claude plugin upd
 
 ## Chrome extension
 
-Just started: it opens a side panel, and signing isn't connected yet. To load it, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and pick `dist/chrome-extension`.
+An early test version for claude.ai, chatgpt.com and gemini.google.com. It shows your camera and puts a test message in the chat box. Signing isn't connected yet.
+
+1. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick `dist/chrome-extension`.
+2. Open a supported chat, or reload it if it was already open.
+3. Click the Handshell icon. You may need to pin it from the puzzle-piece menu first.
+
+How the parts divide the work:
+
+| File | Job |
+|---|---|
+| `background.js` | Turns the extension on for supported sites, passes messages along, and will call our server |
+| `panel.*` | Everything the person sees and controls. Also the camera and live video, which Chrome doesn't allow in the background |
+| `content.js` | Puts text in the page's chat box, and nothing else |
+| `permission.*` | Asks for the camera once, in a tab, because a side panel can't |
+| `sites.js` | Supported sites, and how to find each chat box |
 
 ## Develop
 

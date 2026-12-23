@@ -6,15 +6,29 @@
   "permissions": [
     "sidePanel"
   ],
+  "host_permissions": [
+    "https://claude.ai/*",
+    "https://chatgpt.com/*",
+    "https://gemini.google.com/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://claude.ai/*",
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "content.js"
+      ]
+    }
+  ],
   "action": {
     "default_title": "Open Handshell"
-  },
-  "side_panel": {
-    "default_path": "panel.html"
   },
   "version": "0.1.0"
 }

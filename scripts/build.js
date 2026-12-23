@@ -17,8 +17,8 @@ export const TARGETS = {
     files: ['.claude-plugin/plugin.json', 'hooks/hooks.json'],
   },
   'chrome-extension': {
-    code: ['background.js', 'panel.js'],
-    files: ['panel.html', 'panel.css'],
+    code: ['background.js', 'content.js', 'panel.js', 'panel.css', 'permission.js'],
+    files: ['panel.html', 'permission.html'],
     async finish(out, src) {
       const manifest = JSON.parse(await readFile(join(src, 'manifest.json'), 'utf8'))
       await writeFile(join(out, 'manifest.json'), JSON.stringify({ ...manifest, version }, null, 2) + '\n')

@@ -7,9 +7,24 @@
   <script type="module" src="panel.js"></script>
 </head>
 <body>
-  <h1>Handshell</h1>
-  <p>Signing isn't connected here yet. This panel is the starting point.</p>
-  <p>A signed message will look like this:</p>
-  <pre id="example"></pre>
+  <header>
+    <h1>Handshell</h1>
+    <p id="site" class="link on"></p>
+  </header>
+  <main>
+    <div class="camera" id="camera">
+      <video id="video" autoplay muted playsinline></video>
+      <p id="status" class="status" role="status"></p>
+    </div>
+    <div id="controls" class="controls"></div>
+
+    <form id="message-form">
+      <label for="text">Test message</label>
+      <textarea id="text" rows="3" required>What can you help me with?</textarea>
+      <div class="row"><button class="primary">Put in chat</button></div>
+    </form>
+    <p id="message" class="message" role="status"></p>
+  </main>
+  <footer>Early test version. Signing isn't connected yet, and video stays on this computer.</footer>
 </body>
 </html>

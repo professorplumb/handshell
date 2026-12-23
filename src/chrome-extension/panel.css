@@ -1,4 +1,4 @@
-:root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
-body { margin: 16px; }
-h1 { font-size: 1.25rem; }
-pre { white-space: pre-wrap; font: inherit; border: 1px solid; border-radius: 8px; padding: 12px; }
+@import '../common/style.css';
+
+/* Signing isn't connected yet, so show the picture as live in preview. */
+.camera[data-state="preview"] video { filter: none; }
