@@ -116,7 +116,7 @@ function mark({ text, other }) {
 var ANY_TEXTBOX = '[contenteditable="true"][role="textbox"]';
 var SITES = [
   { name: "Claude", origin: "https://claude.ai", inputs: ['.ProseMirror[contenteditable="true"]', ANY_TEXTBOX] },
-  { name: "ChatGPT", origin: "https://chatgpt.com", inputs: ["#prompt-textarea", '.ProseMirror[contenteditable="true"]', ANY_TEXTBOX] },
+  { name: "ChatGPT", origin: "https://chatgpt.com", inputs: ["#prompt-textarea", "#mobile-composer-prompt", '.ProseMirror[contenteditable="true"]', ANY_TEXTBOX, 'textarea[name="prompt"]'] },
   { name: "Gemini", origin: "https://gemini.google.com", inputs: ['rich-textarea .ql-editor[contenteditable="true"]', ANY_TEXTBOX] }
 ];
 function siteFor(url) {

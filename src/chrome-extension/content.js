@@ -12,17 +12,23 @@ function findInput() {
 }
 
 const squash = text => text.replace(/\s+/g, ' ').trim()
-const read = input => squash(input.innerText)
+const isPlain = input => input instanceof HTMLTextAreaElement
+const read = input => squash(isPlain(input) ? input.value : input.innerText)
+
+function moveCursorToEnd(input) {
+  input.focus()
+  if (isPlain(input)) return input.setSelectionRange(input.value.length, input.value.length)
+  const selection = getSelection()
+  selection.selectAllChildren(input)
+  selection.collapseToEnd()
+}
 
 async function insert(text) {
   const input = findInput()
   if (!input) return { error: 'no_chat_box' }
   const before = read(input)
-  input.focus()
-  const selection = getSelection()
-  selection.selectAllChildren(input)
-  selection.collapseToEnd()
-  // Deprecated, but it is the one way that rich text editors treat as typing.
+  moveCursorToEnd(input)
+  // Deprecated, but it is the one way that sites treat as typing.
   // Changing the page directly shows the text, but the site doesn't see it.
   document.execCommand('insertText', false, before ? ` ${text}` : text)
   await new Promise(resolve => setTimeout(resolve, 50))
