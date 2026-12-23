@@ -8,7 +8,8 @@ const { version } = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'
 
 /**
  * One entry per thing people install. `code` is bundled, so shared code from
- * src/common ends up inside. `files` are copied as they are.
+ * src/common ends up inside. `pageScripts` are too, but wrapped in a function,
+ * because Chrome can run them twice in one page. `files` are copied as they are.
  * To add a target, such as codex-cli: make src/<name>/ and list it here.
  */
 export const TARGETS = {
@@ -17,7 +18,8 @@ export const TARGETS = {
     files: ['.claude-plugin/plugin.json', 'hooks/hooks.json'],
   },
   'chrome-extension': {
-    code: ['background.js', 'content.js', 'panel.js', 'panel.css', 'permission.js'],
+    code: ['background.js', 'panel.js', 'panel.css', 'permission.js'],
+    pageScripts: ['content.js'],
     files: ['panel.html', 'permission.html'],
     async finish(out, src) {
       const manifest = JSON.parse(await readFile(join(src, 'manifest.json'), 'utf8'))
@@ -27,7 +29,7 @@ export const TARGETS = {
 }
 
 export async function build({ outDir = join(ROOT, 'dist'), watch = false } = {}) {
-  for (const [name, { code, files, finish }] of Object.entries(TARGETS)) {
+  for (const [name, { code, pageScripts = [], files, finish }] of Object.entries(TARGETS)) {
     const src = join(ROOT, 'src', name)
     const out = join(outDir, name)
     const copy = async () => {
@@ -35,24 +37,27 @@ export async function build({ outDir = join(ROOT, 'dist'), watch = false } = {})
       await finish?.(out, src)
     }
     // Watching keeps the folder, so a running Claude Code or Chrome doesn't lose it.
-    if (!watch) for (const file of [...code.map(f => f.replace(/\.ts$/, '.js')), ...files]) await rm(join(out, file), { force: true })
-    const bundler = await context({
-      absWorkingDir: ROOT,
-      entryPoints: code.map(file => join(src, file)),
-      outdir: out,
-      outbase: src,
-      bundle: true,
-      format: 'esm',
-      target: 'es2023',
-      charset: 'utf8',
-      logLevel: 'warning',
-      tsconfigRaw: '{}', // The real one needs types that Claude Code writes.
-      plugins: [{ name: 'copy', setup: b => { b.onEnd(copy) } }],
-    })
-    if (watch) await bundler.watch()
-    else {
-      await bundler.rebuild()
-      await bundler.dispose()
+    if (!watch) for (const file of [...[...code, ...pageScripts].map(f => f.replace(/\.ts$/, '.js')), ...files]) await rm(join(out, file), { force: true })
+    for (const [format, entries] of [['esm', code], ['iife', pageScripts]]) {
+      if (!entries.length) continue
+      const bundler = await context({
+        absWorkingDir: ROOT,
+        entryPoints: entries.map(file => join(src, file)),
+        outdir: out,
+        outbase: src,
+        bundle: true,
+        format,
+        target: 'es2023',
+        charset: 'utf8',
+        logLevel: 'warning',
+        tsconfigRaw: '{}', // The real one needs types that Claude Code writes.
+        plugins: [{ name: 'copy', setup: b => { b.onEnd(copy) } }],
+      })
+      if (watch) await bundler.watch()
+      else {
+        await bundler.rebuild()
+        await bundler.dispose()
+      }
     }
   }
 }

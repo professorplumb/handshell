@@ -10,7 +10,7 @@ Open the web app, enter your invite code, and press the hand button to turn sign
 
 ## Use it with Claude Code
 
-You need Google Chrome, a camera and an invite code. In a terminal:
+You need Google Chrome, a camera, and an invite code or your own Sign-Speak API key. In a terminal:
 
 ```sh
 claude plugin marketplace add professorplumb/handshell
@@ -20,7 +20,7 @@ claude plugin install handshell@handshell
 While this repository is private, you also need access to it and to be signed in to GitHub on your computer (`gh auth login`, then `gh auth setup-git`).
 
 1. Start Claude Code in a window that is not full screen: `claude`
-2. Type `/handshell`. A small window opens, already connected to your session. The first time, enter your invite code and allow the camera.
+2. Type `/handshell`. A small window opens, already connected to your session. Enter your invite code or API key, and allow the camera. A code is remembered, but a key has to be entered in each new window.
 3. Press the hand button (or the spacebar) and sign. Press it again to stop. While it is off, no video is sent.
 
 `/handshell stop` disconnects. Claude Code still asks for tool approvals in the terminal, as usual.
@@ -31,19 +31,31 @@ To update: `claude plugin marketplace update handshell`, then `claude plugin upd
 
 ## Chrome extension
 
-An early test version for claude.ai, chatgpt.com and gemini.google.com. It shows your camera and puts a test message in the chat box. Signing isn't connected yet.
+Sign to Claude, ChatGPT or Gemini in Chrome, on claude.ai, chatgpt.com and gemini.google.com. Handshell puts your message in the chat box, and you press Send.
 
-1. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick `dist/chrome-extension`.
-2. Open a supported chat, or reload it if it was already open.
-3. Click the Handshell icon. You may need to pin it from the puzzle-piece menu first.
+**Install**
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Choose **Load unpacked**, and pick the `dist/chrome-extension` folder.
+
+**Use**
+
+1. Open a chat, and click the hand symbol in the chat box. If you don't see it, use the Handshell icon in Chrome's toolbar, which may be in the puzzle-piece menu.
+2. Enter an invite code (testers) or your own Sign-Speak API key (judges). Your key is not stored. It goes only to Sign-Speak, and is forgotten when you close Chrome.
+3. Press **Put in chat**, then send the introduction. It tells the assistant what to expect. Do this once in each chat. If you skip it, it is added to your first signed message.
+4. Press the hand button, wait for "Ready for signing", then sign. The first time, allow the camera in the tab that opens.
+5. After a short countdown, your message goes into the chat box. Press Send there, or sign more to add to it.
 
 How the parts divide the work:
 
 | File | Job |
 |---|---|
-| `background.js` | Turns the extension on for supported sites, passes messages along, and will call our server |
+| `background.js` | Turns the extension on for supported sites, opens the panel, and passes messages along |
+| `access.js` | Holds the invite code or key for the background, and gets session secrets with it |
 | `panel.*` | Everything the person sees and controls. Also the camera and live video, which Chrome doesn't allow in the background |
-| `content.js` | Puts text in the page's chat box, and nothing else |
+| `content.js` | Runs in the chat page, using the two files below |
+| `chat-box.js` | Finds the chat box and types into it |
+| `open-button.js` | Adds the hand symbol, copying the look of the page's own buttons |
 | `permission.*` | Asks for the camera once, in a tab, because a side panel can't |
 | `sites.js` | Supported sites, and how to find each chat box |
 
@@ -77,6 +89,7 @@ pnpm test
 
 - While signing is on, live video goes to Sign-Speak for translation. Handshell never saves video.
 - Messages pass through the Handshell server. They stay in memory until your session collects them, for 10 minutes at most.
+- Your own Sign-Speak API key is kept in memory only. It goes straight to Sign-Speak, never to our server.
 - Each session has its own random pairing token. Don't share the page's link.
 
 ## Credits

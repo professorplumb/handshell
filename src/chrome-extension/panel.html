@@ -11,20 +11,91 @@
     <h1>Handshell</h1>
     <p id="site" class="link on"></p>
   </header>
-  <main>
-    <div class="camera" id="camera">
-      <video id="video" autoplay muted playsinline></video>
-      <p id="status" class="status" role="status"></p>
-    </div>
-    <div id="controls" class="controls"></div>
 
-    <form id="message-form">
-      <label for="text">Test message</label>
-      <textarea id="text" rows="3" required>What can you help me with?</textarea>
-      <div class="row"><button class="primary">Put in chat</button></div>
-    </form>
-    <p id="message" class="message" role="status"></p>
+  <main>
+    <section id="setup" hidden>
+      <h2>Get started</h2>
+      <p id="setup-message" class="message" role="alert"></p>
+      <form id="invite-form">
+        <label for="invite">Testers: invite code</label>
+        <div class="row">
+          <input id="invite" autocomplete="off" spellcheck="false" required>
+          <button class="primary">Use code</button>
+        </div>
+        <p class="note">Use the code we sent you. It is remembered on this computer.</p>
+      </form>
+      <p class="or">or</p>
+      <form id="key-form">
+        <label for="key">Judges: Sign-Speak API key</label>
+        <div class="row">
+          <input id="key" type="password" autocomplete="off" placeholder="s8k_sk_..." required>
+          <button class="primary">Use key</button>
+        </div>
+        <p class="note">Your key is not stored. It goes only to Sign-Speak, and is forgotten when you close Chrome.</p>
+      </form>
+    </section>
+
+    <section id="studio" hidden>
+      <section id="intro-card" class="card" hidden>
+        <h2>Start here</h2>
+        <p>Send this once in each chat, so <span class="agent"></span> knows what to expect.</p>
+        <textarea id="intro" rows="4" readonly aria-label="Introduction"></textarea>
+        <div class="row"><button id="add-intro" class="primary">Put in chat</button></div>
+        <p class="note">If you skip this, it is added to your first signed message.</p>
+      </section>
+
+      <div class="camera" id="camera">
+        <video id="video" autoplay muted playsinline></video>
+        <p id="status" class="status" role="status"></p>
+      </div>
+
+      <div id="controls" class="controls"></div>
+
+      <label for="text" id="text-label">Your message</label>
+      <textarea id="text" rows="3" placeholder="Your translation appears here."></textarea>
+
+      <div id="review" hidden>
+        <div class="bar"><progress id="bar" max="1" value="0" aria-label="Time until it is added"></progress></div>
+        <p id="countdown"></p>
+        <div class="row">
+          <button id="cancel">Cancel</button>
+          <button id="send" class="primary">Add now</button>
+        </div>
+        <p id="other" class="note" hidden></p>
+      </div>
+
+      <p id="message" class="message" role="status"></p>
+
+      <details>
+        <summary>Settings</summary>
+        <label for="model">IRIS model</label>
+        <select id="model"></select>
+        <p class="note">Glimpse can't be chosen, because it can't tell when signing starts and stops. It always does the live text.</p>
+        <label for="pause">Pause that ends a phrase</label>
+        <select id="pause">
+          <option value="0">Short</option>
+          <option value="1000">Medium</option>
+          <option value="2000">Long</option>
+        </select>
+        <p class="note">Choose a longer pause if your phrases get cut off.</p>
+        <div id="review-setting" hidden>
+        <label for="seconds">Time to review each message</label>
+        <select id="seconds">
+          <option value="3">3 seconds</option>
+          <option value="5">5 seconds</option>
+          <option value="10">10 seconds</option>
+        </select>
+          <p class="note">Esc cancels a message.</p>
+        </div>
+        <p class="note">Spacebar turns signing on and off.</p>
+        <div class="row">
+          <button id="save-log">Download test log</button>
+          <button id="forget">Change code or key</button>
+        </div>
+      </details>
+    </section>
   </main>
-  <footer>Early test version. Signing isn't connected yet, and video stays on this computer.</footer>
+
+  <footer>While signing is on, live video goes to Sign-Speak for translation. Handshell never saves video.</footer>
 </body>
 </html>

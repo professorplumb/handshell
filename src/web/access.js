@@ -1,4 +1,4 @@
-import { API, MINT_BODY, MINT_HEADERS } from '../common/session-config.js'
+import { mintWithInvite, mintWithKey } from '../common/mint.js'
 
 // Private values arrive in the fragment, which is never sent to a server.
 const hash = new URLSearchParams(location.hash.slice(1))
@@ -9,13 +9,21 @@ if (location.hash) history.replaceState(null, '', location.pathname)
 const pair = sessionStorage.getItem('pair')
 export const isPractice = !pair
 
-export const hasAccess = () => !!(sessionStorage.getItem('key') || localStorage.getItem('invite'))
-export const useInvite = code => localStorage.setItem('invite', code)
-export const useKey = key => sessionStorage.setItem('key', key)
-export function forgetAccess() {
-  sessionStorage.removeItem('key')
-  localStorage.removeItem('invite')
+// Only ever in memory, so it is gone when this window closes or reloads.
+let key = ''
+
+export const access = {
+  has: () => !!(key || localStorage.getItem('invite')),
+  useInvite: code => localStorage.setItem('invite', code),
+  useKey: value => { key = value },
+  forget() {
+    key = ''
+    localStorage.removeItem('invite')
+  },
 }
+
+export const mint = model =>
+  key ? mintWithKey(key, model) : mintWithInvite('', localStorage.getItem('invite'), model)
 
 /** Calls the relay for the paired Claude Code session. */
 export async function api(path, options = {}) {
@@ -25,23 +33,5 @@ export async function api(path, options = {}) {
   })
   const body = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(body.error ?? 'server_error')
-  return body
-}
-
-/** Gets a short-lived secret for one Sign-Speak session. */
-export async function mint() {
-  const key = sessionStorage.getItem('key')
-  const response = key
-    ? await fetch(`${API}/realtime/client_secrets`, {
-        method: 'POST',
-        headers: { ...MINT_HEADERS, Authorization: `Bearer ${key}` },
-        body: JSON.stringify(MINT_BODY),
-      })
-    : await fetch('/api/secret', {
-        method: 'POST',
-        body: JSON.stringify({ invite: localStorage.getItem('invite') }),
-      })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(body.error?.code ?? body.error ?? 'server_error')
   return body
 }

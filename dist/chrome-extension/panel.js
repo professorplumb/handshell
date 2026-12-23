@@ -1,24 +1,142 @@
-// src/common/button.js
-var ICONS = {
-  camera: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
-  hand: '<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'
+// src/common/prompt.js
+var MIX_UPS = [
+  ["insect", "a software bug"],
+  ["restaurant", "a menu in the product"]
+];
+var OPENING = "Handshell is ready to translate ASL signing into English text.";
+var INTRO = `${OPENING} Messages marked "[Signed in ASL" were signed, not typed. You see the software's translation, not the signing itself, so read it with these points in mind.
+
+- A fluent, natural sentence can still be wrong. "What does this project do?" arrived as "What are you doing on this project?" Words can be swapped, added or left out.
+- Requests often arrive as statements. "Start the AI test" arrived as "The AI test begins", and "Find the tech bug and fix it" as "Technical bugs are found and fixed." If a statement describes work that hasn't been done, it is probably a request to do it.
+- Who does what can be reversed. "Please explain the last change to me" arrived as "One last change, please, let me explain."
+- One believable word can be wrong. "Settings page" arrived as "editing page", and "login page" as "website's page". If a detail doesn't match anything in the project or conversation, look for the closest thing that does.
+- Small pointing words get lost. "Where this function is used" arrived as "where functions are used." Consider what was just being discussed.
+- Some signs have an everyday meaning and a software meaning. Expect the software one: ${MIX_UPS.map(([says, means]) => `"${says}" probably means ${means}`).join("; ")}.
+- Short, odd messages may be commands. "Undo that" arrived as "Let go of that."
+- Fingerspelled names often turn into common words. Match names of files, functions and people against the project or conversation.
+- Some messages include "Could also be:" with a second translation of the same signing. Either one can be right, or neither.
+- Start each reply by briefly showing how you understood the message, worked into the answer, so a mistake is easy to spot. For example: "This project has 29 files."
+- If the meaning is unclear and the difference matters, ask a short question. Before deleting, overwriting, publishing or doing anything else hard to undo, confirm what is wanted.
+- Do not comment on the person's English or signing. Mistakes come from the software.
+- Reply in clear, plain English.`;
+var INTRO_LINE = INTRO.replace(/\s*\n+(- )?/g, " ");
+
+// src/common/reasons.js
+var BUSY = "Sign-Speak is busy. Try again in a few minutes.";
+var REASONS = {
+  invalid_invite: "That invite code is not right. Check it and try again.",
+  invites_unavailable: "Invite codes are not set up on this server yet.",
+  too_many_attempts: "Too many sessions started. Wait a while, then try again.",
+  server_unreachable: "Handshell could not reach its server. Check your internet connection, then try again.",
+  no_access: "Enter your invite code or API key to continue.",
+  invalid_api_key: "Sign-Speak did not accept that key.",
+  wrong_key_type: "That is not the right kind of key. Use one that starts with s8k_sk_.",
+  insufficient_credits: "The Sign-Speak account is out of credits.",
+  quota_exceeded: "The Sign-Speak account has reached its limit.",
+  too_many_waiting: BUSY,
+  waiting_timeout: BUSY,
+  overloaded: BUSY,
+  connection_lost: "The connection to Sign-Speak was lost. Turn signing on to reconnect.",
+  idle: "Signing turned off after 5 minutes without any signing.",
+  camera_lost: "The camera was disconnected.",
+  NotAllowedError: "Camera access is blocked. Allow it in your browser settings, then try again.",
+  NotFoundError: "No camera was found.",
+  NotReadableError: "Another app is using the camera. Close it, then try again."
 };
-function toggleButton(app2, { id, icon, name, press, isOn }) {
-  const element = document.createElement("div");
-  element.className = "toggle";
-  element.innerHTML = `
-    <button id="${id}" aria-labelledby="${id}-label">
-      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}<path class="slash" d="M2 2l20 20"/></svg>
-    </button>
-    <span id="${id}-label"></span>`;
-  const button = element.querySelector("button");
-  button.onclick = () => app2.dispatch(press);
-  app2.subscribe(({ state }) => {
-    button.setAttribute("aria-pressed", isOn(state));
-    element.querySelector("span").textContent = `${name} ${isOn(state) ? "on" : "off"}`;
-  });
-  return element;
-}
+var ACCESS_REASONS = ["invalid_invite", "no_access", "invalid_api_key", "wrong_key_type"];
+var explain = (reason) => REASONS[reason] ?? `Something went wrong (${reason}). Turn signing on to try again.`;
+var isAccessProblem = (reason) => ACCESS_REASONS.includes(reason);
+
+// src/common/compare.js
+var plain = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+var isSame = (a, b) => plain(a) === plain(b);
+
+// src/common/review.js
+var join = (...parts) => parts.map((part) => part.trim()).filter(Boolean).join(" ");
+var TICK_MS = 100;
+var SENT_MS = 600;
+var Review = class {
+  #timer = null;
+  #endsAt = 0;
+  constructor({ seconds = 3, onChange = () => {
+  }, onSend = () => {
+  } } = {}) {
+    Object.assign(this, { seconds, onChange, onSend });
+    this.phase = "idle";
+    this.text = "";
+    this.live = "";
+    this.reading = "";
+    this.left = 0;
+    this.isEditing = false;
+  }
+  /** The live version, if it says something different. */
+  get other() {
+    return isSame(this.text, this.reading) ? "" : this.reading;
+  }
+  #set(phase) {
+    this.phase = phase;
+    this.onChange(this);
+  }
+  #stopTimer() {
+    clearTimeout(this.#timer);
+    this.#timer = null;
+  }
+  /** Signing is under way. `live` is the translation so far, if there is one. */
+  signing(live = "") {
+    this.#stopTimer();
+    this.live = live || this.live;
+    this.#set("signing");
+  }
+  done(text, live = "") {
+    this.#stopTimer();
+    this.live = "";
+    if (text.trim()) this.reading = join(this.reading, live.trim() ? live : text);
+    this.text = join(this.text, text);
+    if (!this.text) return this.#set("idle");
+    if (this.isEditing) return this.#set("paused");
+    this.left = this.seconds;
+    this.#endsAt = Date.now() + this.seconds * 1e3;
+    this.#set("countdown");
+    this.#tick();
+  }
+  // Reads the clock, because browsers slow down timers in covered windows.
+  #tick() {
+    this.#timer = setTimeout(() => {
+      this.left = Math.max(0, (this.#endsAt - Date.now()) / 1e3);
+      if (!this.left) return this.send();
+      this.onChange(this);
+      this.#tick();
+    }, TICK_MS);
+  }
+  /** Signing was turned off: drop unfinished signing, and wait for the person. */
+  hold() {
+    if (this.phase === "signing") this.done("");
+    if (this.phase === "countdown") this.edit(this.text);
+  }
+  edit(text) {
+    this.#stopTimer();
+    this.isEditing = true;
+    if (text !== this.text) this.reading = text;
+    this.text = text;
+    this.#set("paused");
+  }
+  send() {
+    const text = this.text.trim();
+    if (!text || this.phase === "signing") return;
+    const { other } = this;
+    this.#reset("sent");
+    this.#timer = setTimeout(() => this.#set("idle"), SENT_MS);
+    this.onSend(text, other);
+  }
+  cancel() {
+    this.#reset();
+  }
+  #reset(phase = "idle") {
+    this.#stopTimer();
+    Object.assign(this, { text: "", live: "", reading: "", left: 0, isEditing: false });
+    this.#set(phase);
+  }
+};
 
 // src/common/state.js
 var whileSigningIsOn = {
@@ -36,6 +154,8 @@ var TRANSITIONS = {
   reading: { ...whileSigningIsOn, signs: "reading", translated: "listening" }
 };
 var isCameraOn = (state) => state !== "off";
+var isSigningOn = (state) => state !== "off" && state !== "preview";
+var isConnected = (state) => state === "listening" || state === "reading";
 var App = class {
   state = "off";
   #listeners = [];
@@ -65,6 +185,94 @@ var App = class {
     }
   }
 };
+
+// src/common/review-box.js
+var $ = (id) => document.getElementById(id);
+function startReviewBox({ app: app2, say: say2, action, describeOther, send }) {
+  const review = new Review({
+    seconds: Number(localStorage.getItem("seconds") ?? 3),
+    onChange: draw,
+    onSend: deliver
+  });
+  app2.subscribe(({ state, event }) => {
+    if (event.type === "signs") review.signing(event.text);
+    if (event.type === "translated") review.done(event.text, event.live);
+    if (!isSigningOn(state)) review.hold();
+  });
+  const NOTES = {
+    countdown: (left) => `${action} in ${left}. Sign again to add more.`,
+    paused: () => "Paused. Continue when you are ready.",
+    sent: () => `${action}...`
+  };
+  function draw() {
+    const { phase, text, live, left, seconds } = review;
+    const shown = [text, live].filter(Boolean).join(" ");
+    if ($("text").value !== shown) $("text").value = shown;
+    $("text").readOnly = phase === "signing";
+    $("review").hidden = !(phase in NOTES);
+    $("cancel").disabled = $("send").disabled = phase === "sent";
+    $("bar").value = phase === "countdown" ? left / seconds : 0;
+    $("other").hidden = !describeOther || !review.other || phase === "signing";
+    $("other").textContent = describeOther?.(review.other) ?? "";
+    const note = NOTES[phase]?.(Math.ceil(left)) ?? "";
+    if ($("countdown").textContent !== note) $("countdown").textContent = note;
+  }
+  async function deliver(text, other) {
+    say2(`${action}...`);
+    try {
+      await send(text, other);
+    } catch (error) {
+      review.edit([text, review.text].filter(Boolean).join(" "));
+      say2(error.message);
+    }
+  }
+  $("text").onfocus = () => {
+    if (review.phase === "countdown") review.hold();
+  };
+  $("text").oninput = () => review.edit($("text").value);
+  for (const button of [$("cancel"), $("send")]) {
+    button.onpointerdown = () => review.hold();
+    button.onkeydown = (e) => {
+      if (e.key === " ") review.hold();
+    };
+  }
+  $("cancel").onclick = () => {
+    review.cancel();
+    say2("Message canceled.");
+  };
+  $("send").onclick = () => review.send();
+  $("review-setting").hidden = false;
+  $("seconds").value = String(review.seconds);
+  $("seconds").onchange = () => {
+    review.seconds = Number($("seconds").value);
+    localStorage.setItem("seconds", $("seconds").value);
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("review").hidden) $("cancel").click();
+  });
+}
+
+// src/common/button.js
+var ICONS = {
+  camera: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'
+};
+function toggleButton(app2, { id, icon, name, press, isOn }) {
+  const element = document.createElement("div");
+  element.className = "toggle";
+  element.innerHTML = `
+    <button id="${id}" aria-labelledby="${id}-label">
+      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}<path class="slash" d="M2 2l20 20"/></svg>
+    </button>
+    <span id="${id}-label"></span>`;
+  const button = element.querySelector("button");
+  button.onclick = () => app2.dispatch(press);
+  app2.subscribe(({ state }) => {
+    button.setAttribute("aria-pressed", isOn(state));
+    element.querySelector("span").textContent = `${name} ${isOn(state) ? "on" : "off"}`;
+  });
+  return element;
+}
 
 // src/common/camera.js
 var Camera = class {
@@ -106,6 +314,375 @@ var Camera = class {
   }
 };
 
+// src/common/log.js
+var entries = [];
+function record(source, detail) {
+  entries.push({ ms: Math.round(performance.now()), source, ...detail });
+  if (entries.length > 5e3) entries.shift();
+}
+function recordSignSpeak({ type, item_id, text, state, reason, queue_position, confidence, usage, error, preroll_frames }, source = "sign-speak") {
+  record(source, {
+    type,
+    item_id,
+    text,
+    state,
+    reason,
+    queue_position,
+    confidence,
+    usage,
+    preroll_frames,
+    error: error && { code: error.code, message: error.message }
+  });
+}
+function save(name, text) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1e3);
+}
+var saveLog = () => save("handshell-log.txt", entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n");
+
+// src/common/session-config.js
+var API = "https://api.sign-speak.com/v1";
+var FPS = 30;
+var MODELS = [
+  { id: "iris.5.glimpse", name: "Glimpse", note: "live text only", isDisabled: true },
+  { id: "iris.5.glance", name: "Glance", note: "default, fastest" },
+  { id: "iris.5.view", name: "View", note: "a little slower" },
+  { id: "iris.5.gaze", name: "Gaze", note: "slowest, best for long messages" }
+];
+var DEFAULT_MODEL = "iris.5.glance";
+var isUsableModel = (id) => MODELS.some((model) => model.id === id && !model.isDisabled);
+
+// src/common/signspeak.js
+var SignSpeak = class {
+  #pc = null;
+  #events = null;
+  #callUrl = null;
+  #secret = null;
+  #candidates = [];
+  #isClosed = false;
+  constructor({ stream, onEvent, onClose }) {
+    Object.assign(this, { stream, onEvent, onClose });
+  }
+  async open({ client_secret, ice_servers }) {
+    this.#secret = client_secret.value;
+    const pc = this.#pc = new RTCPeerConnection({ iceServers: ice_servers ?? [] });
+    this.#events = pc.createDataChannel("sign-speak-events");
+    this.#events.onmessage = (e) => this.#receive(e.data);
+    this.#events.onclose = () => this.close("connection_lost");
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed") this.close("connection_lost");
+    };
+    pc.onicecandidate = ({ candidate }) => {
+      this.#candidates.push(candidate);
+      this.#trickle();
+    };
+    pc.addTransceiver("audio");
+    pc.addTrack(this.stream.getVideoTracks()[0], this.stream);
+    await pc.setLocalDescription(await pc.createOffer());
+    const response = await fetch(`${API}/realtime/calls`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.#secret}`, "Content-Type": "application/sdp" },
+      body: pc.localDescription.sdp
+    });
+    if (response.status !== 201) {
+      const { error } = await response.json().catch(() => ({}));
+      throw new Error(error?.code ?? `call_failed_${response.status}`);
+    }
+    this.#callUrl = new URL(response.headers.get("Location"), API);
+    const answer = await response.text();
+    if (this.#isClosed) return this.#hangUp();
+    await pc.setRemoteDescription({ type: "answer", sdp: answer });
+    this.#trickle();
+  }
+  #receive(data) {
+    const event = JSON.parse(data);
+    this.onEvent(event);
+    if (event.type === "error" && event.fatal) this.close(event.error?.code ?? "session_ended");
+    if (event.type === "session.ended") this.close(event.reason);
+  }
+  // Sends new network candidates as an SDP fragment (RFC 8840).
+  #trickle() {
+    if (!this.#callUrl || !this.#candidates.length) return;
+    const byMid = /* @__PURE__ */ new Map();
+    let isLast = false;
+    for (const c of this.#candidates.splice(0)) {
+      if (!c?.candidate) isLast = true;
+      else byMid.set(c.sdpMid, [...byMid.get(c.sdpMid) ?? [], `a=${c.candidate}`]);
+    }
+    const lines = [];
+    for (const [mid, candidates] of byMid) {
+      const kind = this.#pc.getTransceivers().find((t) => t.mid === mid)?.receiver.track.kind ?? "audio";
+      lines.push(`m=${kind} 9 UDP/TLS/RTP/SAVPF 0`, `a=mid:${mid}`, ...candidates);
+    }
+    if (isLast) lines.push("a=end-of-candidates");
+    fetch(this.#callUrl, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${this.#secret}`,
+        "Content-Type": "application/trickle-ice-sdpfrag"
+      },
+      body: lines.join("\r\n") + "\r\n"
+    }).catch(() => {
+    });
+  }
+  send(type, fields = {}) {
+    if (this.#events?.readyState !== "open") return;
+    this.#events.send(JSON.stringify({ ...fields, type, event_id: crypto.randomUUID() }));
+  }
+  #hangUp() {
+    if (!this.#callUrl) return;
+    fetch(this.#callUrl, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${this.#secret}` },
+      keepalive: true
+    }).catch(() => {
+    });
+  }
+  close(reason = "closed") {
+    if (this.#isClosed) return;
+    this.#isClosed = true;
+    this.#hangUp();
+    this.#pc?.close();
+    this.onClose(reason);
+  }
+};
+
+// src/common/session.js
+var QUEUE_NOTICE_MS = 8e3;
+var NO_RESULT_MS = 1e4;
+var IDLE_MS = 5 * 6e4;
+var PREROLL_MS = 2500;
+var FALSE_START = /^\s*captioned by(\s+asl\S*)?\W*$/i;
+var clean = (text) => FALSE_START.test(text) ? "" : text;
+var Session = class {
+  #app;
+  #camera;
+  #mint;
+  #log;
+  #pauseMs;
+  #run = null;
+  constructor(app2, { camera, mint, log, pauseMs }) {
+    this.#app = app2;
+    this.#camera = camera;
+    this.#mint = mint;
+    this.#log = log;
+    this.#pauseMs = pauseMs;
+    app2.subscribe(({ state }) => {
+      if (isSigningOn(state) && !this.#run) void this.#start();
+      if (!isSigningOn(state) && this.#run) this.#stop();
+    });
+  }
+  async #start() {
+    const run = this.#run = { timers: {}, isOpen: false, hasPreroll: true, stoppedAt: 0, live: "", connection: null };
+    const isCurrent = () => this.#run === run;
+    try {
+      const stream = await this.#camera.ready;
+      if (!stream || !isCurrent()) return;
+      const secret = await this.#mint();
+      if (!isCurrent()) return;
+      run.connection = new SignSpeak({
+        stream,
+        onEvent: (event) => {
+          if (isCurrent()) this.#receive(run, event);
+        },
+        onClose: (reason) => {
+          if (isCurrent()) this.#app.dispatch("sessionLost", { reason });
+        }
+      });
+      this.#rest(run);
+      await run.connection.open(secret);
+    } catch (error) {
+      if (isCurrent()) this.#app.dispatch("sessionLost", { reason: error.message });
+    }
+  }
+  #stop() {
+    const run = this.#run;
+    this.#run = null;
+    Object.values(run.timers).forEach(clearTimeout);
+    run.connection?.close();
+  }
+  #timer(run, name, ms, action) {
+    clearTimeout(run.timers[name]);
+    run.timers[name] = setTimeout(action, ms);
+  }
+  // Activity detection is billed for every connected minute.
+  #rest(run) {
+    this.#timer(run, "idle", IDLE_MS, () => this.#app.dispatch("sessionLost", { reason: "idle" }));
+  }
+  #receive(run, event) {
+    this.#log(event);
+    switch (event.type) {
+      case "session.waiting":
+        if (!run.timers.queue) {
+          this.#timer(run, "queue", QUEUE_NOTICE_MS, () => this.#app.dispatch("queued"));
+        }
+        return;
+      case "session.admitted":
+        clearTimeout(run.timers.queue);
+        run.stoppedAt = performance.now();
+        return this.#app.dispatch("ready");
+      case "error":
+        if (event.error?.code === "invalid_parameter" && run.isOpen && run.hasPreroll) {
+          run.hasPreroll = false;
+          this.#send(run, "slr.start");
+        }
+        return;
+      case "sign_activity_detection.activity":
+        return event.state === "signing" ? this.#begin(run) : this.#pause(run);
+      case "slr.transcript.delta":
+        run.live = clean(event.text);
+        return this.#signs(run, run.live);
+      case "slr.transcript.done":
+        clearTimeout(run.timers.result);
+        this.#rest(run);
+        this.#app.dispatch("translated", { text: clean(event.text), live: run.live });
+        run.live = "";
+        if (run.isOpen) this.#app.dispatch("signs");
+    }
+  }
+  #send(run, type, fields) {
+    this.#log({ type, ...fields }, "sent");
+    run.connection.send(type, fields);
+  }
+  #begin(run) {
+    clearTimeout(run.timers.pause);
+    if (!run.isOpen) {
+      run.isOpen = true;
+      const ms = Math.min(PREROLL_MS, performance.now() - run.stoppedAt);
+      const preroll_frames = Math.round(ms * FPS / 1e3);
+      this.#send(run, "slr.start", run.hasPreroll ? { preroll_frames } : {});
+    }
+    this.#signs(run);
+  }
+  /** Hands stopped. Keep reading for a moment, in case it's only a pause. */
+  #pause(run) {
+    if (!run.isOpen) return;
+    this.#timer(run, "pause", this.#pauseMs(), () => {
+      run.isOpen = false;
+      run.stoppedAt = performance.now();
+      this.#send(run, "slr.stop");
+      this.#awaitResult(run);
+    });
+  }
+  #signs(run, text = "") {
+    clearTimeout(run.timers.result);
+    this.#rest(run);
+    this.#app.dispatch("signs", { text });
+  }
+  // Some movement isn't signing, and gets no translation.
+  #awaitResult(run) {
+    if (this.#app.state !== "reading") return;
+    this.#timer(run, "result", NO_RESULT_MS, () => this.#app.dispatch("translated", { text: "" }));
+  }
+};
+
+// src/common/studio.js
+var $2 = (id) => document.getElementById(id);
+var LABELS = {
+  off: "Camera is off",
+  preview: "Signing is off",
+  starting: "Getting ready...",
+  waiting: "Waiting for a free slot...",
+  listening: "Ready for signing",
+  reading: "Reading your signing..."
+};
+function remember(select, name, fallback) {
+  select.value = localStorage.getItem(name) ?? fallback;
+  if (!select.value) select.value = fallback;
+  select.addEventListener("change", () => localStorage.setItem(name, select.value));
+}
+function startStudio({ mint, onAccessProblem, explainFirst = () => void 0 }) {
+  const app2 = new App();
+  const say2 = (text) => {
+    $2("message").textContent = text;
+  };
+  app2.subscribe(({ state, previous, event }) => {
+    record("app", { event: event.type, state: `${previous} > ${state}` });
+  });
+  for (const { id, name, note, isDisabled } of MODELS) {
+    const option = new Option(`${name} (${note})`, id);
+    option.disabled = !!isDisabled;
+    $2("model").append(option);
+  }
+  remember($2("model"), "model", DEFAULT_MODEL);
+  if (!isUsableModel($2("model").value)) $2("model").value = DEFAULT_MODEL;
+  $2("model").addEventListener("change", () => {
+    if (isSigningOn(app2.state)) say2("Turn signing off and on to use the new model.");
+  });
+  remember($2("pause"), "pause", "1000");
+  const camera = new Camera(app2, $2("video"));
+  new Session(app2, {
+    camera,
+    mint: () => {
+      record("app", { model: $2("model").value });
+      return mint($2("model").value);
+    },
+    log: recordSignSpeak,
+    pauseMs: () => Number($2("pause").value)
+  });
+  $2("controls").append(
+    toggleButton(app2, { id: "camera-button", icon: "camera", name: "Camera", press: "camera", isOn: isCameraOn }),
+    toggleButton(app2, { id: "hand-button", icon: "hand", name: "Signing", press: "hand", isOn: isSigningOn })
+  );
+  app2.subscribe(({ state }) => {
+    $2("camera").dataset.state = state;
+    $2("status").textContent = LABELS[state];
+    $2("text").classList.toggle("off", !isSigningOn(state));
+    document.title = `${isConnected(state) ? "Signing ON" : "Signing off"} - Handshell`;
+  });
+  app2.subscribe(({ state, previous, event }) => {
+    if (event.reason) {
+      say2(explainFirst(event, previous) ?? explain(event.reason));
+      if (isAccessProblem(event.reason)) onAccessProblem(event.reason);
+    } else if (previous === "reading" && !isSigningOn(state)) {
+      say2("Signing turned off. Unfinished signing was dropped.");
+    } else if (event.type === "hand" || event.type === "camera") {
+      say2("");
+    }
+  });
+  $2("save-log").onclick = saveLog;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== " " || e.repeat || $2("studio").hidden) return;
+    if (e.target.closest("input, select, button, summary, textarea:not([readonly])")) return;
+    e.preventDefault();
+    app2.dispatch("hand");
+  });
+  const turnOff2 = () => {
+    if (isCameraOn(app2.state)) app2.dispatch("camera");
+  };
+  window.addEventListener("pagehide", turnOff2);
+  return { app: app2, say: say2, turnOff: turnOff2 };
+}
+function startSetup({ useInvite, useKey, forget, turnOff: turnOff2 }) {
+  const show = (hasAccess, message = "") => {
+    $2("setup").hidden = hasAccess;
+    $2("studio").hidden = !hasAccess;
+    $2("setup-message").textContent = message;
+  };
+  const onSubmit = (form, input, use) => {
+    $2(form).onsubmit = async (e) => {
+      e.preventDefault();
+      const value = $2(input).value.trim();
+      $2(input).value = "";
+      if (!value) return;
+      await use(value);
+      show(true);
+    };
+  };
+  onSubmit("invite-form", "invite", useInvite);
+  onSubmit("key-form", "key", useKey);
+  const reset = async (message = "") => {
+    turnOff2();
+    await forget();
+    show(false, message);
+  };
+  $2("forget").onclick = () => reset();
+  return { show, reset };
+}
+
 // src/chrome-extension/sites.js
 var ANY_TEXTBOX = '[contenteditable="true"][role="textbox"]';
 var SITES = [
@@ -115,63 +692,92 @@ var SITES = [
 ];
 function siteFor(url) {
   const origin = URL.canParse(url) ? new URL(url).origin : "";
-  return SITES.find((site2) => site2.origin === origin) ?? null;
+  return SITES.find((site) => site.origin === origin) ?? null;
 }
 
 // src/chrome-extension/panel.js
-var $ = (id) => document.getElementById(id);
-var say = (text) => {
-  $("message").textContent = text;
-};
+var $3 = (id) => document.getElementById(id);
 var tabId = Number(new URLSearchParams(location.search).get("tab"));
-var site = siteFor((await chrome.tabs.get(tabId)).url);
-$("site").textContent = `Sending to: ${site?.name ?? "nothing"}`;
-var app = new App();
-new Camera(app, $("video"));
-$("controls").append(
-  toggleButton(app, { id: "camera-button", icon: "camera", name: "Camera", press: "camera", isOn: isCameraOn })
-);
-app.subscribe(({ state }) => {
-  $("camera").dataset.state = state;
-  $("status").textContent = isCameraOn(state) ? "Camera is on" : "Camera is off";
-});
-var CAMERA_ERRORS = {
-  NotFoundError: "No camera was found.",
-  NotReadableError: "Another app is using the camera. Close it, then try again.",
-  camera_lost: "The camera was disconnected."
-};
+async function ask(type, data = {}) {
+  const { error, ...result } = await chrome.runtime.sendMessage({ ...data, type, tabId });
+  if (error) throw new Error(error);
+  return result;
+}
 var permission = await navigator.permissions.query({ name: "camera" });
-var isAsking = false;
-app.subscribe(({ event }) => {
-  if (event.type === "camera") say("");
-  if (event.type !== "cameraLost") return;
-  if (event.reason !== "NotAllowedError") return say(CAMERA_ERRORS[event.reason] ?? `Camera problem: ${event.reason}`);
+var resume = null;
+function explainCamera(event, previous) {
+  if (event.reason !== "NotAllowedError") return void 0;
   if (permission.state === "denied") {
-    return say('Camera access is blocked. Right-click the Handshell icon, choose "View web permissions", and allow the camera.');
+    return `Camera access is blocked. Right-click the Handshell icon in Chrome's toolbar, choose "View web permissions", and allow the camera.`;
   }
-  isAsking = true;
-  say("Allow the camera in the new tab.");
+  resume = isSigningOn(previous) ? "hand" : "camera";
   void chrome.tabs.create({ url: "permission.html", openerTabId: tabId });
+  return "Allow the camera in the new tab.";
+}
+var { app, say, turnOff } = startStudio({
+  mint: async (model) => (await ask("mint", { model })).secret,
+  onAccessProblem: (reason) => setup.reset(explain(reason)),
+  explainFirst: explainCamera
 });
+var setup = startSetup({
+  useInvite: (value) => ask("useInvite", { value }),
+  useKey: (value) => ask("useKey", { value }),
+  forget: () => ask("forget"),
+  turnOff
+});
+setup.show((await ask("hasAccess")).hasAccess);
 function followVisibility() {
-  if (document.hidden) {
-    if (isCameraOn(app.state)) app.dispatch("camera");
-  } else if (isAsking && permission.state === "granted") {
-    isAsking = false;
-    if (!isCameraOn(app.state)) app.dispatch("camera");
-  }
+  if (document.hidden) return turnOff();
+  if (!resume || permission.state !== "granted") return;
+  if (!isCameraOn(app.state)) app.dispatch(resume);
+  resume = null;
 }
 document.addEventListener("visibilitychange", followVisibility);
 permission.addEventListener("change", followVisibility);
-var INSERT_ERRORS = {
+var PAGE_ERRORS = {
   unsupported_page: "This page isn't a supported chat.",
   reload_page: "Reload the chat page, then try again.",
   no_chat_box: "Handshell couldn't find the chat box on this page.",
   not_inserted: "The text may not have gone in correctly. Check the chat box."
 };
-$("message-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const text = $("text").value.trim();
-  const { ok, error } = await chrome.runtime.sendMessage({ type: "insert", tabId, text });
-  say(ok ? "Added to the chat box. Press Send there when you are ready." : INSERT_ERRORS[error] ?? "Something went wrong. Try again.");
+var askPage = (type, data) => ask(type, data).catch((error) => {
+  throw new Error(PAGE_ERRORS[error.message] ?? "Something went wrong. Try again.");
+});
+startReviewBox({
+  app,
+  say,
+  action: "Adding to the chat",
+  async send(text) {
+    await askPage("addSigned", { text });
+    say("Added to the chat box. Press Send there when you are ready.");
+    void refresh();
+  }
+});
+$3("intro").value = INTRO_LINE;
+$3("add-intro").onclick = async () => {
+  try {
+    await askPage("addIntro");
+    say("The introduction is in the chat box. Press Send there.");
+  } catch (error) {
+    say(error.message);
+  }
+  void refresh();
 };
+async function refresh() {
+  const site = siteFor((await chrome.tabs.get(tabId).catch(() => null))?.url);
+  if (!site) return;
+  $3("site").textContent = `Sending to: ${site.name}`;
+  document.querySelectorAll(".agent").forEach((e) => {
+    e.textContent = site.name;
+  });
+  const page = await ask("isIntroduced").catch(() => ({ isIntroduced: false }));
+  $3("intro-card").hidden = page.isIntroduced;
+}
+var later;
+chrome.tabs.onUpdated.addListener((id, change) => {
+  if (id !== tabId || !(change.url || change.status === "complete")) return;
+  void refresh();
+  clearTimeout(later);
+  later = setTimeout(refresh, 2e3);
+});
+await refresh();

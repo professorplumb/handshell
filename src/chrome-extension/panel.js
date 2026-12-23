@@ -1,74 +1,110 @@
 /** The panel beside the chat: everything the person sees and controls. */
-import { toggleButton } from '../common/button.js'
-import { Camera } from '../common/camera.js'
-import { App, isCameraOn } from '../common/state.js'
+import { INTRO_LINE } from '../common/prompt.js'
+import { explain } from '../common/reasons.js'
+import { startReviewBox } from '../common/review-box.js'
+import { isCameraOn, isSigningOn } from '../common/state.js'
+import { startSetup, startStudio } from '../common/studio.js'
 import { siteFor } from './sites.js'
 
 const $ = id => document.getElementById(id)
-const say = text => { $('message').textContent = text }
 
 // Chrome keeps one panel for each tab, so a message can't go to the wrong chat.
 const tabId = Number(new URLSearchParams(location.search).get('tab'))
-const site = siteFor((await chrome.tabs.get(tabId)).url)
-$('site').textContent = `Sending to: ${site?.name ?? 'nothing'}`
 
-// ---- Camera ----
-
-const app = new App()
-new Camera(app, $('video'))
-$('controls').append(
-  toggleButton(app, { id: 'camera-button', icon: 'camera', name: 'Camera', press: 'camera', isOn: isCameraOn }),
-)
-app.subscribe(({ state }) => {
-  $('camera').dataset.state = state
-  $('status').textContent = isCameraOn(state) ? 'Camera is on' : 'Camera is off'
-})
-
-const CAMERA_ERRORS = {
-  NotFoundError: 'No camera was found.',
-  NotReadableError: 'Another app is using the camera. Close it, then try again.',
-  camera_lost: 'The camera was disconnected.',
+/** Asks the background, which makes all calls outside the panel except live video. */
+async function ask(type, data = {}) {
+  const { error, ...result } = await chrome.runtime.sendMessage({ ...data, type, tabId })
+  if (error) throw new Error(error)
+  return result
 }
-const permission = await navigator.permissions.query({ name: 'camera' })
-let isAsking = false
 
-app.subscribe(({ event }) => {
-  if (event.type === 'camera') say('')
-  if (event.type !== 'cameraLost') return
-  if (event.reason !== 'NotAllowedError') return say(CAMERA_ERRORS[event.reason] ?? `Camera problem: ${event.reason}`)
+// ---- Setup, camera and signing ----
+
+const permission = await navigator.permissions.query({ name: 'camera' })
+let resume = null // What to turn on once the camera is allowed.
+
+function explainCamera(event, previous) {
+  if (event.reason !== 'NotAllowedError') return undefined
   if (permission.state === 'denied') {
-    return say('Camera access is blocked. Right-click the Handshell icon, choose "View web permissions", and allow the camera.')
+    return 'Camera access is blocked. Right-click the Handshell icon in Chrome\'s toolbar, choose "View web permissions", and allow the camera.'
   }
   // Chrome can't ask for the camera in a side panel, so ask once in a tab.
-  isAsking = true
-  say('Allow the camera in the new tab.')
+  resume = isSigningOn(previous) ? 'hand' : 'camera'
   void chrome.tabs.create({ url: 'permission.html', openerTabId: tabId })
+  return 'Allow the camera in the new tab.'
+}
+
+const { app, say, turnOff } = startStudio({
+  mint: async model => (await ask('mint', { model })).secret,
+  onAccessProblem: reason => setup.reset(explain(reason)),
+  explainFirst: explainCamera,
 })
+const setup = startSetup({
+  useInvite: value => ask('useInvite', { value }),
+  useKey: value => ask('useKey', { value }),
+  forget: () => ask('forget'),
+  turnOff,
+})
+setup.show((await ask('hasAccess')).hasAccess)
 
 /** Never leave the camera on when the panel can't be seen. */
 function followVisibility() {
-  if (document.hidden) {
-    if (isCameraOn(app.state)) app.dispatch('camera')
-  } else if (isAsking && permission.state === 'granted') {
-    isAsking = false
-    if (!isCameraOn(app.state)) app.dispatch('camera')
-  }
+  if (document.hidden) return turnOff()
+  if (!resume || permission.state !== 'granted') return
+  if (!isCameraOn(app.state)) app.dispatch(resume)
+  resume = null
 }
 document.addEventListener('visibilitychange', followVisibility)
 permission.addEventListener('change', followVisibility)
 
 // ---- Chat ----
 
-const INSERT_ERRORS = {
+const PAGE_ERRORS = {
   unsupported_page: "This page isn't a supported chat.",
   reload_page: 'Reload the chat page, then try again.',
   no_chat_box: "Handshell couldn't find the chat box on this page.",
-  not_inserted: "The text may not have gone in correctly. Check the chat box.",
+  not_inserted: 'The text may not have gone in correctly. Check the chat box.',
+}
+const askPage = (type, data) => ask(type, data).catch(error => {
+  throw new Error(PAGE_ERRORS[error.message] ?? 'Something went wrong. Try again.')
+})
+
+startReviewBox({
+  app,
+  say,
+  action: 'Adding to the chat',
+  async send(text) {
+    await askPage('addSigned', { text })
+    say('Added to the chat box. Press Send there when you are ready.')
+    void refresh()
+  },
+})
+
+$('intro').value = INTRO_LINE
+$('add-intro').onclick = async () => {
+  try {
+    await askPage('addIntro')
+    say('The introduction is in the chat box. Press Send there.')
+  } catch (error) {
+    say(error.message)
+  }
+  void refresh()
 }
 
-$('message-form').onsubmit = async e => {
-  e.preventDefault()
-  const text = $('text').value.trim()
-  const { ok, error } = await chrome.runtime.sendMessage({ type: 'insert', tabId, text })
-  say(ok ? 'Added to the chat box. Press Send there when you are ready.' : INSERT_ERRORS[error] ?? 'Something went wrong. Try again.')
+/** Follows the tab: which site it is on, and whether this chat has the introduction. */
+async function refresh() {
+  const site = siteFor((await chrome.tabs.get(tabId).catch(() => null))?.url)
+  if (!site) return
+  $('site').textContent = `Sending to: ${site.name}`
+  document.querySelectorAll('.agent').forEach(e => { e.textContent = site.name })
+  const page = await ask('isIntroduced').catch(() => ({ isIntroduced: false }))
+  $('intro-card').hidden = page.isIntroduced
 }
+let later
+chrome.tabs.onUpdated.addListener((id, change) => {
+  if (id !== tabId || !(change.url || change.status === 'complete')) return
+  void refresh()
+  clearTimeout(later)
+  later = setTimeout(refresh, 2000) // Messages in the chat can load after the page.
+})
+await refresh()

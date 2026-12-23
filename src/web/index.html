@@ -17,23 +17,23 @@
   <main>
     <section id="setup" hidden>
       <h2>Get started</h2>
-      <p>Enter your invite code to begin.</p>
       <p id="setup-message" class="message" role="alert"></p>
       <form id="invite-form">
-        <label for="invite">Invite code</label>
+        <label for="invite">Testers: invite code</label>
         <div class="row">
           <input id="invite" autocomplete="off" spellcheck="false" required>
           <button class="primary">Use code</button>
         </div>
+        <p class="note">Use the code we sent you. It is remembered on this computer.</p>
       </form>
-      <!-- Hidden for now: testers use invite codes. -->
-      <form id="key-form" hidden>
-        <label for="key">Your own Sign-Speak key</label>
+      <p class="or">or</p>
+      <form id="key-form">
+        <label for="key">Judges: Sign-Speak API key</label>
         <div class="row">
           <input id="key" type="password" autocomplete="off" placeholder="s8k_sk_..." required>
           <button class="primary">Use key</button>
         </div>
-        <p class="note">Your key stays in this window and goes only to Sign-Speak. You will need it again next time.</p>
+        <p class="note">Your key is not stored. It goes only to Sign-Speak, and is forgotten when you close or reload this window.</p>
       </form>
     </section>
 
@@ -71,6 +71,9 @@
 
       <details>
         <summary>Settings</summary>
+        <label for="model">IRIS model</label>
+        <select id="model"></select>
+        <p class="note">Glimpse can't be chosen, because it can't tell when signing starts and stops. It always does the live text.</p>
         <label for="pause">Pause that ends a phrase</label>
         <select id="pause">
           <option value="0">Short</option>
@@ -90,7 +93,7 @@
         <p class="note">Spacebar turns signing on and off.</p>
         <div class="row">
           <button id="save-log">Download test log</button>
-          <button id="forget">Change invite code</button>
+          <button id="forget">Change code or key</button>
         </div>
       </details>
     </section>

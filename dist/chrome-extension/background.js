@@ -1,3 +1,69 @@
+// src/common/session-config.js
+var API = "https://api.sign-speak.com/v1";
+var FPS = 30;
+var DEFAULT_MODEL = "iris.5.glance";
+var MINT_HEADERS = {
+  "Content-Type": "application/json",
+  "Sign-Speak-Beta": "sign-activity-detection"
+};
+var mintBody = (model = DEFAULT_MODEL) => ({
+  session: {
+    modalities: ["slr"],
+    slr: {
+      model,
+      fps: FPS,
+      interim: { model: "iris.5.glimpse", rate_hz: 3 },
+      // We start and stop recognition ourselves, to allow for pauses.
+      sign_activity_detection: { enabled: true, autotrigger: false }
+    }
+  }
+});
+
+// src/common/mint.js
+async function post(url, headers, body) {
+  const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error?.code ?? data.error ?? "server_error");
+  return data;
+}
+var mintWithKey = (key, model) => post(`${API}/realtime/client_secrets`, { ...MINT_HEADERS, Authorization: `Bearer ${key}` }, mintBody(model));
+var mintWithInvite = (server, invite, model) => post(`${server}/api/secret`, { "Content-Type": "application/json" }, { invite, model });
+
+// src/chrome-extension/access.js
+var SERVER = "https://handshell.onrender.com";
+var WAKE_TRIES = 5;
+var WAKE_TIMEOUT_MS = 2e4;
+var read = async () => {
+  const [{ key }, { invite }] = await Promise.all([chrome.storage.session.get("key"), chrome.storage.local.get("invite")]);
+  return { key, invite };
+};
+var useKey = (key) => chrome.storage.session.set({ key });
+var useInvite = (invite) => chrome.storage.local.set({ invite });
+async function forget() {
+  await Promise.all([chrome.storage.session.remove("key"), chrome.storage.local.remove("invite")]);
+}
+async function hasAccess() {
+  const { key, invite } = await read();
+  if (!key && invite) void wake().catch(() => {
+  });
+  return !!(key || invite);
+}
+async function wake() {
+  for (let i = 0; i < WAKE_TRIES; i++) {
+    const response = await fetch(`${SERVER}/healthz`, { signal: AbortSignal.timeout(WAKE_TIMEOUT_MS) }).catch(() => null);
+    if (response?.ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 1e3));
+  }
+  throw new Error("server_unreachable");
+}
+async function mint(model) {
+  const { key, invite } = await read();
+  if (key) return mintWithKey(key, model);
+  if (!invite) throw new Error("no_access");
+  await wake();
+  return mintWithInvite(SERVER, invite, model);
+}
+
 // src/chrome-extension/sites.js
 var ANY_TEXTBOX = '[contenteditable="true"][role="textbox"]';
 var SITES = [
@@ -31,25 +97,48 @@ async function setUp() {
 }
 var ignoreClosed = () => {
 };
-chrome.runtime.onInstalled.addListener(setUp);
+async function addToOpenChats() {
+  for (const { id, url } of await chrome.tabs.query({})) {
+    if (siteFor(url)) await chrome.scripting.executeScript({ target: { tabId: id }, files: ["content.js"] }).catch(ignoreClosed);
+  }
+}
+chrome.runtime.onInstalled.addListener(async () => {
+  await setUp();
+  await addToOpenChats();
+});
 chrome.runtime.onStartup.addListener(setUp);
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.status === "loading" || change.url) updateTab(tabId, tab.url).catch(ignoreClosed);
 });
-var REQUESTS = {
-  async insert({ tabId, text }) {
-    const tab = await chrome.tabs.get(tabId).catch(() => null);
-    if (!siteFor(tab?.url)) return { error: "unsupported_page" };
-    try {
-      return await chrome.tabs.sendMessage(tabId, { type: "insert", text }, { frameId: 0 });
-    } catch {
-      return { error: "reload_page" };
-    }
+async function askPage({ tabId, ...message }) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!siteFor(tab?.url)) return { error: "unsupported_page" };
+  try {
+    return await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
+  } catch {
+    return { error: "reload_page" };
   }
+}
+var REQUESTS = {
+  addSigned: askPage,
+  addIntro: askPage,
+  isIntroduced: askPage,
+  hasAccess: async () => ({ hasAccess: await hasAccess() }),
+  useInvite: ({ value }) => useInvite(value),
+  useKey: ({ value }) => useKey(value),
+  forget,
+  mint: async ({ model }) => ({ secret: await mint(model) })
 };
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message?.type === "openPanel" && sender.tab && siteFor(sender.url)) {
+    chrome.sidePanel.open({ tabId: sender.tab.id }).catch(ignoreClosed);
+    return;
+  }
   const isOurs = sender.url?.startsWith(chrome.runtime.getURL(""));
   if (!isOurs || !Object.hasOwn(REQUESTS, message?.type)) return;
-  REQUESTS[message.type](message).then(reply, () => reply({ error: "failed" }));
+  REQUESTS[message.type](message).then(
+    (result) => reply(result ?? {}),
+    (error) => reply({ error: error instanceof TypeError ? "server_unreachable" : error.message })
+  );
   return true;
 });

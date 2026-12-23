@@ -71,9 +71,19 @@ test('only the right invite gets a session, never the key, and attempts are limi
   assert.equal(response.status, 201)
   assert.ok(text.includes('s8k_cs_x') && !text.includes(KEY))
   assert.equal(minted[0].options.headers.Authorization, `Bearer ${KEY}`)
+  assert.equal(JSON.parse(minted[0].options.body).session.slr.model, 'iris.5.glance')
   await call('/api/secret', { body: { invite: 'wrong' } })
   await call('/api/secret', { body: { invite: 'wrong' } })
   assert.equal((await call('/api/secret', { body: { invite: 'let-me-in' } })).status, 429)
+})
+
+test('an invite can choose a model, but only one that works', async t => {
+  const own = createApp({ apiKey: KEY, inviteCode: 'x', fetchImpl: async (url, { body }) => Response.json({ client_secret: JSON.parse(body).session.slr.model }) }).listen(0, '127.0.0.1')
+  t.after(() => own.close())
+  await new Promise(resolve => own.once('listening', resolve))
+  const ask = model => fetch(`http://127.0.0.1:${own.address().port}/api/secret`, { method: 'POST', body: JSON.stringify({ invite: 'x', model }) })
+  assert.equal((await (await ask('iris.5.gaze')).json()).client_secret, 'iris.5.gaze')
+  for (const model of ['iris.5.glimpse', 'other', 5, null]) assert.equal((await ask(model)).status, 400)
 })
 
 test('serves the page but no other files', async () => {

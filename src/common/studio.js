@@ -1,0 +1,130 @@
+/**
+ * The camera, signing buttons and settings. The web page and the Chrome
+ * extension's panel both use this, with the same element ids.
+ */
+import { toggleButton } from './button.js'
+import { Camera } from './camera.js'
+import { record, recordSignSpeak, saveLog } from './log.js'
+import { explain, isAccessProblem } from './reasons.js'
+import { DEFAULT_MODEL, MODELS, isUsableModel } from './session-config.js'
+import { Session } from './session.js'
+import { App, isCameraOn, isConnected, isSigningOn } from './state.js'
+
+const $ = id => document.getElementById(id)
+
+const LABELS = {
+  off: 'Camera is off',
+  preview: 'Signing is off',
+  starting: 'Getting ready...',
+  waiting: 'Waiting for a free slot...',
+  listening: 'Ready for signing',
+  reading: 'Reading your signing...',
+}
+
+/** A setting that is remembered on this computer. */
+function remember(select, name, fallback) {
+  select.value = localStorage.getItem(name) ?? fallback
+  if (!select.value) select.value = fallback
+  select.addEventListener('change', () => localStorage.setItem(name, select.value))
+}
+
+/**
+ * @param mint gets a session secret for a model
+ * @param onAccessProblem called with a reason when a code or key is refused
+ * @param explainFirst can replace the usual message for an event, or return nothing
+ */
+export function startStudio({ mint, onAccessProblem, explainFirst = () => undefined }) {
+  const app = new App()
+  const say = text => { $('message').textContent = text }
+
+  app.subscribe(({ state, previous, event }) => {
+    record('app', { event: event.type, state: `${previous} > ${state}` })
+  })
+
+  for (const { id, name, note, isDisabled } of MODELS) {
+    const option = new Option(`${name} (${note})`, id)
+    option.disabled = !!isDisabled
+    $('model').append(option)
+  }
+  remember($('model'), 'model', DEFAULT_MODEL)
+  if (!isUsableModel($('model').value)) $('model').value = DEFAULT_MODEL
+  $('model').addEventListener('change', () => {
+    if (isSigningOn(app.state)) say('Turn signing off and on to use the new model.')
+  })
+  remember($('pause'), 'pause', '1000')
+
+  const camera = new Camera(app, $('video'))
+  new Session(app, {
+    camera,
+    mint: () => {
+      record('app', { model: $('model').value })
+      return mint($('model').value)
+    },
+    log: recordSignSpeak,
+    pauseMs: () => Number($('pause').value),
+  })
+
+  $('controls').append(
+    toggleButton(app, { id: 'camera-button', icon: 'camera', name: 'Camera', press: 'camera', isOn: isCameraOn }),
+    toggleButton(app, { id: 'hand-button', icon: 'hand', name: 'Signing', press: 'hand', isOn: isSigningOn }),
+  )
+
+  app.subscribe(({ state }) => {
+    $('camera').dataset.state = state
+    $('status').textContent = LABELS[state]
+    $('text').classList.toggle('off', !isSigningOn(state))
+    document.title = `${isConnected(state) ? 'Signing ON' : 'Signing off'} - Handshell`
+  })
+
+  app.subscribe(({ state, previous, event }) => {
+    if (event.reason) {
+      say(explainFirst(event, previous) ?? explain(event.reason))
+      if (isAccessProblem(event.reason)) onAccessProblem(event.reason)
+    } else if (previous === 'reading' && !isSigningOn(state)) {
+      say('Signing turned off. Unfinished signing was dropped.')
+    } else if (event.type === 'hand' || event.type === 'camera') {
+      say('')
+    }
+  })
+
+  $('save-log').onclick = saveLog
+  document.addEventListener('keydown', e => {
+    if (e.key !== ' ' || e.repeat || $('studio').hidden) return
+    if (e.target.closest('input, select, button, summary, textarea:not([readonly])')) return
+    e.preventDefault()
+    app.dispatch('hand')
+  })
+
+  const turnOff = () => { if (isCameraOn(app.state)) app.dispatch('camera') }
+  window.addEventListener('pagehide', turnOff)
+  return { app, say, turnOff }
+}
+
+/** The first screen: an invite code or an API key. */
+export function startSetup({ useInvite, useKey, forget, turnOff }) {
+  const show = (hasAccess, message = '') => {
+    $('setup').hidden = hasAccess
+    $('studio').hidden = !hasAccess
+    $('setup-message').textContent = message
+  }
+  const onSubmit = (form, input, use) => {
+    $(form).onsubmit = async e => {
+      e.preventDefault()
+      const value = $(input).value.trim()
+      $(input).value = ''
+      if (!value) return
+      await use(value)
+      show(true)
+    }
+  }
+  onSubmit('invite-form', 'invite', useInvite)
+  onSubmit('key-form', 'key', useKey)
+
+  const reset = async (message = '') => {
+    turnOff()
+    await forget()
+    show(false, message)
+  }
+  $('forget').onclick = () => reset()
+  return { show, reset }
+}

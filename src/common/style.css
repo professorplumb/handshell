@@ -23,6 +23,7 @@ p { margin: 8px 0; }
 .link, .note, footer { color: var(--soft); font-size: 14px; }
 .link.on { color: var(--live); }
 .link.off { color: var(--accent); }
+p.or { text-align: center; color: var(--soft); }
 main { margin: 12px 0; }
 label { display: block; margin: 14px 0 6px; font-weight: 600; }
 .row { display: flex; gap: 8px; margin-top: 10px; }

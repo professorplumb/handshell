@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { build } from '../scripts/build.js'
 import { SITES, siteFor } from '../src/chrome-extension/sites.js'
-import { mark } from '../src/common/prompt.js'
+import { INTRO_LINE, hasIntro, isMarked, mark } from '../src/common/prompt.js'
 
 // People install straight from dist/, so it has to be committed and current.
 test('dist is up to date (if this fails, run pnpm build)', async t => {
@@ -27,10 +27,16 @@ test('messages are marked as signed, with a second reading when there is one', (
   assert.equal(mark({ text: 'Fix it.', other: 'Fix\n"that".' }), `[Signed in ASL. Could also be: "Fix 'that'."] Fix it.`)
 })
 
+test('the introduction does not count as a signed message', () => {
+  assert.ok(!INTRO_LINE.includes('\n'))
+  assert.ok(hasIntro(INTRO_LINE) && !isMarked(INTRO_LINE))
+  assert.ok(isMarked(`${INTRO_LINE} ${mark({ text: 'Fix it.' })}`))
+})
+
 test('the extension runs only on supported chat sites', async () => {
   const manifest = JSON.parse(await readFile(new URL('../src/chrome-extension/manifest.json', import.meta.url), 'utf8'))
   const addresses = SITES.map(site => `${site.origin}/*`)
-  assert.deepEqual(manifest.host_permissions, addresses)
+  assert.deepEqual(manifest.host_permissions, [...addresses, 'https://handshell.onrender.com/*'])
   assert.deepEqual(manifest.content_scripts.flatMap(script => script.matches), addresses)
   assert.equal(siteFor('https://claude.ai/new').name, 'Claude')
   for (const url of [undefined, '', 'chrome://extensions', 'https://claude.ai.example.com/', 'http://claude.ai/', 'https://example.com/?https://claude.ai']) {

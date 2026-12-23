@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
-import { API, MINT_BODY, MINT_HEADERS } from '../common/session-config.js'
+import { API, DEFAULT_MODEL, MINT_HEADERS, isUsableModel, mintBody } from '../common/session-config.js'
 import { MAX_TEXT, Relay } from './relay.js'
 
 // The page's own files are served at /, and shared code at /common/. A browser
@@ -87,15 +87,16 @@ export function createApp({
 
   async function mint(req) {
     if (!mintLimit(caller(req))) throw new HttpError(429, 'too_many_attempts')
-    const { invite } = await readJson(req)
+    const { invite, model = DEFAULT_MODEL } = await readJson(req)
     if (!apiKey || !inviteCode) throw new HttpError(503, 'invites_unavailable')
     if (typeof invite !== 'string' || !same(invite, inviteCode)) {
       throw new HttpError(403, 'invalid_invite')
     }
+    if (!isUsableModel(model)) throw new HttpError(400, 'invalid_model')
     const response = await fetchImpl(`${API}/realtime/client_secrets`, {
       method: 'POST',
       headers: { ...MINT_HEADERS, Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(MINT_BODY),
+      body: JSON.stringify(mintBody(model)),
       signal: AbortSignal.timeout(15_000),
     })
     const data = await response.json().catch(() => ({}))

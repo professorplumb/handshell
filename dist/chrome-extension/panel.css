@@ -53,6 +53,10 @@ footer {
 .link.off {
   color: var(--accent);
 }
+p.or {
+  text-align: center;
+  color: var(--soft);
+}
 main {
   margin: 12px 0;
 }
@@ -270,6 +274,15 @@ summary {
 }
 
 /* src/chrome-extension/panel.css */
-.camera[data-state=preview] video {
-  filter: none;
+.card {
+  padding: 4px 14px 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+}
+.card h2 {
+  margin: 8px 0;
+}
+.card textarea {
+  font-size: 14px;
 }

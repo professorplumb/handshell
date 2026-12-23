@@ -1,5 +1,5 @@
 import { isSigningOn } from './state.js'
-import { MINT_BODY } from './session-config.js'
+import { FPS } from './session-config.js'
 import { SignSpeak } from './signspeak.js'
 
 const QUEUE_NOTICE_MS = 8000
@@ -8,7 +8,6 @@ const IDLE_MS = 5 * 60_000
 // Video from just before signing was noticed, so the first sign isn't lost.
 // Sign-Speak's own automatic start appeared to use about this much.
 const PREROLL_MS = 2500
-const FPS = MINT_BODY.session.slr.fps
 
 // Before it has seen enough signing, the model sometimes gives a caption credit.
 const FALSE_START = /^\s*captioned by(\s+asl\S*)?\W*$/i
