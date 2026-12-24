@@ -7,7 +7,7 @@ import { startSetup, startStudio } from '../common/studio.js'
 
 const $ = id => document.getElementById(id)
 
-const { app, say, turnOff } = startStudio({ mint, onAccessProblem: reason => setup.reset(explain(reason)) })
+const { app, say, turnOff } = startStudio({ mint, usesKey: access.usesKey, onAccessProblem: reason => setup.reset(explain(reason)) })
 const setup = startSetup({ ...access, turnOff })
 setup.show(access.has())
 

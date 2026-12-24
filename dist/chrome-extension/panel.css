@@ -41,6 +41,9 @@ h2 {
 p {
   margin: 8px 0;
 }
+a {
+  color: inherit;
+}
 .link,
 .note,
 footer {

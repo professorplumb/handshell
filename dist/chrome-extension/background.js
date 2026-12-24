@@ -74,7 +74,7 @@ async function hasAccess() {
   const { key, invite } = await read();
   if (!key && invite) void wake().catch(() => {
   });
-  return !!(key || invite);
+  return { hasAccess: !!(key || invite), usesKey: !!key };
 }
 async function wake() {
   for (let i = 0; i < WAKE_TRIES; i++) {
@@ -151,7 +151,7 @@ var REQUESTS = {
   addSigned: askPage,
   addIntro: askPage,
   look: askPage,
-  hasAccess: async () => ({ hasAccess: await hasAccess() }),
+  hasAccess,
   useInvite: ({ value }) => useInvite(value),
   useKey: ({ value }) => useKey(value),
   forget,

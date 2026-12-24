@@ -18,7 +18,7 @@ const REASONS = {
   overloaded: BUSY,
   connection_lost: 'The connection to Sign-Speak was lost. Turn signing on to reconnect.',
   idle: 'Signing turned off after 5 minutes without any signing.',
-  connect_timeout: 'Handshell could not connect to Sign-Speak after several tries. Check your internet connection, then turn signing on again.',
+  connect_timeout: 'Handshell could not connect to Sign-Speak after several tries. It may not be answering right now. Wait a minute, then turn signing on again. If that does not help, check your internet connection.',
   camera_timeout: 'The camera is not sending any video. Close other apps that use it, then try again.',
   camera_lost: 'The camera was disconnected.',
   NotAllowedError: 'Camera access is blocked. Allow it in your browser settings, then try again.',

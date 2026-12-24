@@ -28,6 +28,9 @@ const STEPS = {
   connect: 'Connecting to Sign-Speak...',
 }
 const SLOW_MS = 5000
+// Only our own server sleeps. With a person's own key, it isn't used at all.
+const SLOW_SERVER = 'The Handshell server may be waking up. This can take a minute.'
+const SLOW_SIGN_SPEAK = 'Sign-Speak is taking longer than usual to answer.'
 
 /** A setting that is remembered on this computer. */
 function remember(select, name, fallback) {
@@ -38,10 +41,11 @@ function remember(select, name, fallback) {
 
 /**
  * @param mint gets a session secret for a model
+ * @param usesKey whether `mint` asks Sign-Speak directly, and not our server
  * @param onAccessProblem called with a reason when a code or key is refused
  * @param explainFirst can replace the usual message for an event, or return nothing
  */
-export function startStudio({ mint, onAccessProblem, explainFirst = () => undefined }) {
+export function startStudio({ mint, usesKey, onAccessProblem, explainFirst = () => undefined }) {
   const app = new App()
   const say = text => { $('message').textContent = text }
 
@@ -82,14 +86,18 @@ export function startStudio({ mint, onAccessProblem, explainFirst = () => undefi
   const notice = text => { isNoticeShown = true; say(text) }
   app.subscribe(({ state, event }) => {
     clearTimeout(slow)
-    $('status').textContent = (event.type === 'step' && STEPS[event.step]) || LABELS[state]
+    const isOurServer = event.step === 'secret' && !usesKey()
+    const step = event.step === 'secret' && !isOurServer ? 'connect' : event.step
+    $('status').textContent = (event.type === 'step' && STEPS[step]) || LABELS[state]
     if (event.type === 'reconnecting') notice('That took too long. Trying again...')
+    // Our server has answered, so it's awake.
+    if (event.step === 'connect' && $('message').textContent === SLOW_SERVER) say('')
     if (event.type === 'ready' && isNoticeShown) {
       isNoticeShown = false
       say('')
     }
-    if (event.step === 'secret') {
-      slow = setTimeout(() => notice('The server may be waking up. This can take a minute.'), SLOW_MS)
+    if (event.step === 'secret' || event.step === 'connect') {
+      slow = setTimeout(() => notice(isOurServer ? SLOW_SERVER : SLOW_SIGN_SPEAK), SLOW_MS)
     }
   })
 
@@ -130,13 +138,13 @@ export function startSetup({ useInvite, useKey, forget, turnOff }) {
     $('studio').hidden = !hasAccess
     $('setup-message').textContent = message
   }
-  const onSubmit = (form, input, use) => {
+  const onSubmit = (form, input, use, slowNotice) => {
     $(form).onsubmit = async e => {
       e.preventDefault()
       const value = $(input).value.trim()
       if (!value) return
       const buttons = $('setup').querySelectorAll('button')
-      const slow = setTimeout(() => show(false, 'Still checking. The server may be waking up, which can take a minute.'), SLOW_MS)
+      const slow = setTimeout(() => show(false, `Still checking. ${slowNotice}`), SLOW_MS)
       show(false, 'Checking...')
       for (const button of buttons) button.disabled = true
       try {
@@ -153,8 +161,8 @@ export function startSetup({ useInvite, useKey, forget, turnOff }) {
       }
     }
   }
-  onSubmit('invite-form', 'invite', useInvite)
-  onSubmit('key-form', 'key', useKey)
+  onSubmit('invite-form', 'invite', useInvite, SLOW_SERVER)
+  onSubmit('key-form', 'key', useKey, SLOW_SIGN_SPEAK)
 
   const reset = async (message = '') => {
     turnOff()

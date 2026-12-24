@@ -21,6 +21,7 @@ export const agent = Object.hasOwn(AGENTS, named) ? AGENTS[named] : AGENTS.claud
 let key = ''
 
 export const access = {
+  usesKey: () => !!key,
   has: () => !!(key || localStorage.getItem('invite')),
   // Both are checked first, and kept only if they work.
   async useInvite(code) {

@@ -62,7 +62,7 @@ const REQUESTS = {
   addSigned: askPage,
   addIntro: askPage,
   look: askPage,
-  hasAccess: async () => ({ hasAccess: await hasAccess() }),
+  hasAccess,
   useInvite: ({ value }) => useInvite(value),
   useKey: ({ value }) => useKey(value),
   forget,

@@ -76,7 +76,7 @@ var REASONS = {
   overloaded: BUSY,
   connection_lost: "The connection to Sign-Speak was lost. Turn signing on to reconnect.",
   idle: "Signing turned off after 5 minutes without any signing.",
-  connect_timeout: "Handshell could not connect to Sign-Speak after several tries. Check your internet connection, then turn signing on again.",
+  connect_timeout: "Handshell could not connect to Sign-Speak after several tries. It may not be answering right now. Wait a minute, then turn signing on again. If that does not help, check your internet connection.",
   camera_timeout: "The camera is not sending any video. Close other apps that use it, then try again.",
   camera_lost: "The camera was disconnected.",
   NotAllowedError: "Camera access is blocked. Allow it in your browser settings, then try again.",
@@ -718,12 +718,14 @@ var STEPS = {
   connect: "Connecting to Sign-Speak..."
 };
 var SLOW_MS = 5e3;
+var SLOW_SERVER = "The Handshell server may be waking up. This can take a minute.";
+var SLOW_SIGN_SPEAK = "Sign-Speak is taking longer than usual to answer.";
 function remember(select, name, fallback) {
   select.value = localStorage.getItem(name) ?? fallback;
   if (!select.value) select.value = fallback;
   select.addEventListener("change", () => localStorage.setItem(name, select.value));
 }
-function startStudio({ mint, onAccessProblem, explainFirst = () => void 0 }) {
+function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = () => void 0 }) {
   const app2 = new App();
   const say2 = (text) => {
     $2("message").textContent = text;
@@ -764,14 +766,17 @@ function startStudio({ mint, onAccessProblem, explainFirst = () => void 0 }) {
   };
   app2.subscribe(({ state, event }) => {
     clearTimeout(slow);
-    $2("status").textContent = event.type === "step" && STEPS[event.step] || LABELS[state];
+    const isOurServer = event.step === "secret" && !usesKey2();
+    const step = event.step === "secret" && !isOurServer ? "connect" : event.step;
+    $2("status").textContent = event.type === "step" && STEPS[step] || LABELS[state];
     if (event.type === "reconnecting") notice("That took too long. Trying again...");
+    if (event.step === "connect" && $2("message").textContent === SLOW_SERVER) say2("");
     if (event.type === "ready" && isNoticeShown) {
       isNoticeShown = false;
       say2("");
     }
-    if (event.step === "secret") {
-      slow = setTimeout(() => notice("The server may be waking up. This can take a minute."), SLOW_MS);
+    if (event.step === "secret" || event.step === "connect") {
+      slow = setTimeout(() => notice(isOurServer ? SLOW_SERVER : SLOW_SIGN_SPEAK), SLOW_MS);
     }
   });
   app2.subscribe(({ state }) => {
@@ -808,13 +813,13 @@ function startSetup({ useInvite, useKey, forget, turnOff: turnOff2 }) {
     $2("studio").hidden = !hasAccess;
     $2("setup-message").textContent = message;
   };
-  const onSubmit = (form, input, use) => {
+  const onSubmit = (form, input, use, slowNotice) => {
     $2(form).onsubmit = async (e) => {
       e.preventDefault();
       const value = $2(input).value.trim();
       if (!value) return;
       const buttons = $2("setup").querySelectorAll("button");
-      const slow = setTimeout(() => show(false, "Still checking. The server may be waking up, which can take a minute."), SLOW_MS);
+      const slow = setTimeout(() => show(false, `Still checking. ${slowNotice}`), SLOW_MS);
       show(false, "Checking...");
       for (const button of buttons) button.disabled = true;
       try {
@@ -830,8 +835,8 @@ function startSetup({ useInvite, useKey, forget, turnOff: turnOff2 }) {
       }
     };
   };
-  onSubmit("invite-form", "invite", useInvite);
-  onSubmit("key-form", "key", useKey);
+  onSubmit("invite-form", "invite", useInvite, SLOW_SERVER);
+  onSubmit("key-form", "key", useKey, SLOW_SIGN_SPEAK);
   const reset = async (message = "") => {
     turnOff2();
     await forget();
@@ -911,18 +916,28 @@ function explainCamera(event, previous) {
   void chrome.tabs.create({ url: "permission.html", openerTabId: tabId });
   return "Allow the camera in the new tab.";
 }
+var usesKey = false;
 var { app, say, turnOff } = startStudio({
+  usesKey: () => usesKey,
   mint: async (model) => (await ask("mint", { model })).secret,
   onAccessProblem: (reason) => setup.reset(explain(reason)),
   explainFirst: explainCamera
 });
 var setup = startSetup({
-  useInvite: (value) => ask("useInvite", { value }),
-  useKey: (value) => ask("useKey", { value }),
+  async useInvite(value) {
+    await ask("useInvite", { value });
+    usesKey = false;
+  },
+  async useKey(value) {
+    await ask("useKey", { value });
+    usesKey = true;
+  },
   forget: () => ask("forget"),
   turnOff
 });
-setup.show((await ask("hasAccess")).hasAccess);
+var access = await ask("hasAccess");
+usesKey = access.usesKey;
+setup.show(access.hasAccess);
 function followVisibility() {
   if (document.hidden) return turnOff();
   if (!resume || permission.state !== "granted") return;

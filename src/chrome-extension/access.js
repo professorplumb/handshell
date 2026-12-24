@@ -32,7 +32,7 @@ export async function forget() {
 export async function hasAccess() {
   const { key, invite } = await read()
   if (!key && invite) void wake().catch(() => {}) // Have it ready before it's needed.
-  return !!(key || invite)
+  return { hasAccess: !!(key || invite), usesKey: !!key }
 }
 
 /** Our test server sleeps when idle, and can take a minute to start. */

@@ -20,6 +20,7 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 h1 { font-size: 21px; margin: 0; }
 h2 { font-size: 18px; margin: 20px 0 8px; }
 p { margin: 8px 0; }
+a { color: inherit; }
 .link, .note, footer { color: var(--soft); font-size: 14px; }
 .link.on { color: var(--live); }
 .link.off { color: var(--accent); }

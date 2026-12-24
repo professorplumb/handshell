@@ -36,18 +36,28 @@ function explainCamera(event, previous) {
   return 'Allow the camera in the new tab.'
 }
 
+let usesKey = false
 const { app, say, turnOff } = startStudio({
+  usesKey: () => usesKey,
   mint: async model => (await ask('mint', { model })).secret,
   onAccessProblem: reason => setup.reset(explain(reason)),
   explainFirst: explainCamera,
 })
 const setup = startSetup({
-  useInvite: value => ask('useInvite', { value }),
-  useKey: value => ask('useKey', { value }),
+  async useInvite(value) {
+    await ask('useInvite', { value })
+    usesKey = false
+  },
+  async useKey(value) {
+    await ask('useKey', { value })
+    usesKey = true
+  },
   forget: () => ask('forget'),
   turnOff,
 })
-setup.show((await ask('hasAccess')).hasAccess)
+const access = await ask('hasAccess')
+usesKey = access.usesKey
+setup.show(access.hasAccess)
 
 /** Never leave the camera on when the panel can't be seen. */
 function followVisibility() {
