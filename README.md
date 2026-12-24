@@ -1,89 +1,154 @@
 # Handshell
 
-Sign to your coding agent in ASL.
+Sign to your AI agent in ASL.
 
-Handshell translates your signing into text with [Sign-Speak](https://www.sign-speak.com), shows it to you, then sends it to your open Claude Code or Codex session, or puts it in a web chat. You get a few seconds to cancel or fix each message.
+Handshell translates your signing into text with [Sign-Speak](https://www.sign-speak.com) and shows it to you. After a few seconds to cancel or fix it, the message goes to your agent.
 
-## Practice mode
+| To sign to | Install |
+|---|---|
+| Claude, ChatGPT or Gemini on the web | [Chrome extension](#chrome-extension) (easiest) |
+| Claude Code in a terminal | [Claude Code plugin](#claude-code-plugin) |
+| Codex in a terminal | [Codex plugin](#codex-plugin) |
+| Nobody, just to try the translation | Nothing. Open [practice mode](https://handshell.onrender.com) |
 
-Open the web app, enter your invite code, and press the hand button to turn signing on. Practice mode shows translations and lets you mark them right or wrong. It needs no install and sends nothing to an agent.
+**You need:**
+- Google Chrome and a camera.
+- An invite code (testers) or your own Sign-Speak API key (judges). Your key goes only to Sign-Speak and is never saved to disk.
 
-## Use it with Claude Code
+To build everything yourself, see [Install from source](#install-from-source).
 
-You need Google Chrome, a camera, and an invite code or your own Sign-Speak API key. In a terminal:
+> While this repository is private, you must be signed in to a GitHub account that has access to it. For the plugins, also run `gh auth login`, then `gh auth setup-git`.
+
+## Chrome extension
+
+**Install**
+
+1. From the [latest release](https://github.com/professorplumb/handshell/releases/latest), download **handshell-chrome-extension.zip**. If it's still a zip file, double-click it to open it.
+2. Move the **handshell-chrome-extension** folder to **Documents**. Chrome keeps using it, so don't delete it.
+3. In Chrome, go to `chrome://extensions` and turn on **Developer mode**, at the top right.
+4. Click **Load unpacked** and choose that folder.
+
+**Use**
+
+1. Open a chat on claude.ai, chatgpt.com or gemini.google.com.
+2. Click the hand symbol in or beside the chat box. If you don't see it, click the Handshell icon in Chrome's toolbar, which may be in the puzzle-piece menu.
+3. Enter your invite code or API key. A key is forgotten when you close Chrome.
+4. Click **Put in chat**, then send that message. It tells the assistant what to expect. Do this once in each chat.
+5. [Sign](#signing). Your message goes in the chat box, and you press Send.
+
+To have Handshell press Send too, turn on **Send messages automatically** in Settings. Check the site's rules on automated use first.
+
+**Update**
+
+1. Download and open the new zip file, and replace the old folder in Documents with the new one.
+2. In `chrome://extensions`, click the round arrow on Handshell. Then reload your chat pages.
+
+## Claude Code plugin
+
+**Install**
 
 ```sh
 claude plugin marketplace add professorplumb/handshell
 claude plugin install handshell@handshell
 ```
 
-While this repository is private, you also need access to it and to be signed in to GitHub on your computer (`gh auth login`, then `gh auth setup-git`).
+You can ignore the note about a `userConfig` option.
 
-1. Start Claude Code in a window that is not full screen: `claude`
-2. Type `/handshell`. A small window opens, already connected to your session. Enter your invite code or API key, and allow the camera. A code is remembered, but a key has to be entered in each new window.
-3. Press the hand button (or the spacebar) and sign. Press it again to stop. While it is off, no video is sent.
+**Use**
 
-`/handshell stop` disconnects. The window closes by itself when you disconnect, use `/clear`, or quit Claude Code. Claude Code still asks for tool approvals in the terminal, as usual.
+1. Start `claude` in a terminal window that is not full screen.
+2. Type `/handshell`. A small window opens, connected to your session.
+3. Enter your invite code or API key. A key has to be entered again in each new window.
+4. [Sign](#signing). Messages are sent to Claude Code when the countdown ends.
 
-If you press Esc to stop Claude, type anything in the terminal before signing again. Claude Code holds new messages until you do.
+- **To disconnect,** type `/handshell stop`. The window also closes when you use `/clear` or quit.
+- **If you press Esc to stop Claude,** type anything in the terminal before signing again. Messages wait until you do.
+- Claude Code still asks for permissions in the terminal.
 
-To update: `claude plugin marketplace update handshell`, then `claude plugin update handshell@handshell`, then restart Claude Code.
+**Update,** then restart Claude Code:
 
-## Use it with Codex
+```sh
+claude plugin marketplace update handshell
+claude plugin update handshell@handshell
+```
 
-You need Codex CLI in a terminal on macOS or Linux, [Node](https://nodejs.org) 24 or later, Google Chrome, a camera, and an invite code or your own Sign-Speak API key.
+## Codex plugin
+
+You also need [Node](https://nodejs.org) 24 or later. Tested on macOS.
+
+**Install**
 
 ```sh
 codex plugin marketplace add professorplumb/handshell
 codex plugin add handshell@handshell
 ```
 
-1. Start Codex in a window that is not full screen: `codex`
-2. The first time, Codex says that hooks need review. Choose **Trust all and continue**, or review them first. Handshell can't start without them. Codex asks again after an update.
-3. Type `$handshell` and press Enter twice: once to pick it, once to send it. A small window opens, already connected. Then sign as described for Claude Code above.
-
-`$handshell stop` disconnects, and the window closes by itself when you quit Codex. After `/new` or switching conversations, type `$handshell` again **before signing**. Until you type something there, signed messages still go to the earlier conversation.
-
-If you press Esc to stop Codex, type anything before signing again, as with Claude Code.
-
-To update: `codex plugin marketplace upgrade handshell`, then `codex plugin add handshell@handshell`, then restart Codex.
-
-## Chrome extension
-
-Sign to Claude, ChatGPT or Gemini in Chrome, on claude.ai, chatgpt.com and gemini.google.com. Handshell puts your message in the chat box, and you press Send.
-
-**Install:** download the latest version from [Releases](https://github.com/professorplumb/handshell/releases/latest), which has step-by-step instructions.
-
-**Or install from this repository**
-
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Choose **Load unpacked**, and pick the `dist/chrome-extension` folder.
-
 **Use**
 
-1. Open a chat, and click the hand symbol in the chat box. If you don't see it, use the Handshell icon in Chrome's toolbar, which may be in the puzzle-piece menu.
-2. Enter an invite code (testers) or your own Sign-Speak API key (judges). Your key is not stored. It goes only to Sign-Speak, and is forgotten when you close Chrome.
-3. Press **Put in chat**, then send the introduction. It tells the assistant what to expect. Do this once in each chat. If you skip it, it is added to your first signed message, unless you close the card.
-4. Press the hand button, wait for "Ready for signing", then sign. The first time, allow the camera in the tab that opens.
-5. After a short countdown, your message goes into the chat box. Press Send there, or sign more to add to it.
+1. Start `codex` in a terminal window that is not full screen.
+2. The first time, and after updates, Codex says that hooks need review. Choose **Trust all and continue**, or review them first. Handshell can't start without them.
+3. Type `$handshell` and press Enter twice: once to pick it, once to send it. A small window opens, connected to your session.
+4. Enter your invite code or API key. A key has to be entered again in each new window.
+5. [Sign](#signing). Messages are sent to Codex when the countdown ends.
 
-**Send automatically:** turn this on in Settings to have Handshell press Send too. It is off by default. Check each site's rules on automated use first. If the chat box already has text in it, Handshell leaves sending to you.
+- **To disconnect,** type `$handshell stop`. The window also closes when you quit.
+- **After `/new` or switching conversations,** type `$handshell` again before signing. Until you type something there, signed messages still go to the earlier conversation.
+- **If you press Esc to stop Codex,** type anything in the terminal before signing again. Messages wait until you do.
 
-**If something goes wrong:** use **Download test log** in Settings before closing the panel. The log covers everything since the panel opened, and is lost when it closes. It includes your translated messages, but no video, codes or keys.
+**Update,** then restart Codex:
 
-How the parts divide the work:
+```sh
+codex plugin marketplace upgrade handshell
+codex plugin add handshell@handshell
+```
 
-| File | Job |
+## Signing
+
+1. Click the hand button, or press the spacebar, to turn signing on. The first time, allow the camera.
+2. Wait for **Ready for signing**, then sign. The translation appears as you go.
+3. When you pause, a 3-second countdown starts.
+   - **Do nothing** to let the message go.
+   - **Cancel** (or Esc) discards it.
+   - **Click in the text** to stop the countdown and fix it. Then press the send button.
+   - **Sign again** to add to it.
+4. Turn signing off when you're done. While it's off, no video is sent.
+
+In **Settings** you can change the countdown, the pause that ends a phrase, the IRIS model, and your code or key.
+
+## If something goes wrong
+
+- **The first try is slow:** with an invite code or a plugin, our server may need about a minute to wake up.
+- **The translation is wrong:** cancel and sign it again, or fix the text. Spelled-out names often turn into common words.
+- **Phrases get cut off:** choose a longer pause in Settings.
+- **Anything else:** before you close Handshell, open Settings and click **Download test log**. Send us the file and say what happened. It includes your translated messages, but no video, codes or keys.
+
+## Install from source
+
+You need git, [Node](https://nodejs.org) 24 or later, and [pnpm](https://pnpm.io/installation).
+
+```sh
+git clone https://github.com/professorplumb/handshell.git
+cd handshell
+pnpm install
+pnpm build
+```
+
+Then, from the `handshell` folder:
+
+| | Install |
 |---|---|
-| `background.js` | Turns the extension on for supported sites, opens the panel, and passes messages along |
-| `access.js` | Holds the invite code or key for the background, and gets session secrets with it |
-| `panel.*` | Everything the person sees and controls. Also the camera and live video, which Chrome doesn't allow in the background |
-| `content.js` | Runs in the chat page, using the two files below |
-| `chat-box.js` | Finds the chat box and types into it |
-| `open-button.js` | Adds the hand symbol, copying the look of the page's own buttons |
-| `permission.*` | Asks for the camera once, in a tab, because a side panel can't |
-| `introduced.js` | Remembers which chats already have the introduction |
-| `sites.js` | Supported sites, and how to find each chat box |
+| **Chrome extension** | In `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose `dist/chrome-extension` |
+| **Claude Code** | `claude plugin marketplace add ./`, then `claude plugin install handshell@handshell` |
+| **Codex** | `codex plugin marketplace add ./`, then `codex plugin add handshell@handshell` |
+
+From there, follow **Use** in each section above.
+
+**Update:** run `git pull`, `pnpm install` and `pnpm build`. Then:
+- **Chrome extension:** click the round arrow on Handshell in `chrome://extensions`, and reload your chat pages.
+- **Claude Code:** run the two update commands above, and restart it.
+- **Codex:** run `codex plugin add handshell@handshell` again, and restart it.
+
+The plugins open the web app on our server, which passes messages to your session. With your own API key, the extension doesn't use our server at all.
 
 ## Develop
 
@@ -113,10 +178,24 @@ pnpm test
 - **To try the plugin while working on it:** run `pnpm build:watch`, and start Claude Code with `claude --plugin-dir ./dist/claude-plugin`. For Codex, run `codex plugin marketplace add .` and `codex plugin add handshell@handshell`, and set `HANDSHELL_SERVER` to use another server.
 - The web app and server run directly from `src/`, with no build. The plugin uses the hosted server unless you change its `server` option.
 
+How the Chrome extension's parts divide the work:
+
+| File | Job |
+|---|---|
+| `background.js` | Turns the extension on for supported sites, opens the panel, and passes messages along |
+| `access.js` | Holds the invite code or key for the background, and gets session secrets with it |
+| `panel.*` | Everything the person sees and controls. Also the camera and live video, which Chrome doesn't allow in the background |
+| `content.js` | Runs in the chat page, using the two files below |
+| `chat-box.js` | Finds the chat box and types into it |
+| `open-button.js` | Adds the hand symbol, copying the look of the page's own buttons |
+| `permission.*` | Asks for the camera once, in a tab, because a side panel can't |
+| `introduced.js` | Remembers which chats already have the introduction |
+| `sites.js` | Supported sites, and how to find each chat box |
+
 ## Privacy
 
 - While signing is on, live video goes to Sign-Speak for translation. Handshell never saves video.
-- Messages pass through the Handshell server. They stay in memory until your session collects them, for 10 minutes at most.
+- With the plugins, messages pass through the Handshell server. They stay in memory until your session collects them, for 10 minutes at most.
 - Your own Sign-Speak API key is kept in memory only. It goes straight to Sign-Speak, never to our server.
 - Each session has its own random pairing token. Don't share the page's link.
 
