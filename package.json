@@ -13,6 +13,7 @@
     "dev": "node --env-file-if-exists=.env --watch src/server/index.js",
     "build": "node scripts/build.js",
     "build:watch": "node scripts/build.js --watch",
+    "release": "node scripts/release.js",
     "test": "node --test 'test/*.test.js'"
   },
   "devDependencies": {

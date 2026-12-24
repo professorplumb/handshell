@@ -33,7 +33,9 @@ To update: `claude plugin marketplace update handshell`, then `claude plugin upd
 
 Sign to Claude, ChatGPT or Gemini in Chrome, on claude.ai, chatgpt.com and gemini.google.com. Handshell puts your message in the chat box, and you press Send.
 
-**Install**
+**Install:** download the latest version from [Releases](https://github.com/professorplumb/handshell/releases/latest), which has step-by-step instructions.
+
+**Or install from this repository**
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Choose **Load unpacked**, and pick the `dist/chrome-extension` folder.
@@ -86,6 +88,7 @@ pnpm test
 | `dist/<name>` | What people install. Built from `src/<name>`; never edit it by hand |
 
 - **`dist/` is committed** because Claude Code installs plugins straight from the repository. Run `pnpm build` before committing; a test fails if you forget.
+- **To release the extension:** bump `version` in `package.json`, run `pnpm build`, commit, push, then run `pnpm release`. It runs the tests, zips `dist/chrome-extension` and publishes a GitHub release. Install steps are in `scripts/release-notes.md`.
 - **To add a target,** such as `codex-cli`, create `src/codex-cli` and add it to `TARGETS` in `scripts/build.js`.
 - **To try the plugin while working on it:** run `pnpm build:watch`, and start Claude Code with `claude --plugin-dir ./dist/claude-plugin`.
 - The web app and server run directly from `src/`, with no build. The plugin uses the hosted server unless you change its `server` option.
