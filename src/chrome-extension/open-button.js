@@ -1,7 +1,8 @@
 /**
  * Adds a button to the page's chat box that opens the panel. It copies the look
  * of a button that is already there, so it needs no knowledge of each site's
- * design. If no place looks right, it adds nothing: the toolbar icon still works.
+ * design. If it can't sit in line with that button, it floats next to it. If
+ * there is no such button, it adds nothing: the toolbar icon still works.
  */
 import { HANDSHELL_ICON } from '../common/icons.js'
 import { findInput } from './chat-box.js'
@@ -47,13 +48,13 @@ const isClear = color => color === 'transparent' || /[,/]\s*0\)$/.test(color)
 /** Small, square, see-through buttons with an icon: attach, dictate and so on. */
 function isIconButton(button) {
   const { width, height } = button.getBoundingClientRect()
-  return width >= 24 && width <= 48 && Math.abs(width - height) <= 4
-    && !button.innerText.trim().includes(' ') && isClear(getComputedStyle(button).backgroundColor)
+  return width >= 24 && width <= 56 && Math.abs(width - height) <= 4
+    && isClear(getComputedStyle(button).backgroundColor)
 }
 
 function findNeighbors(input) {
   for (let box = input.parentElement, i = 0; box && box !== document.body && i < 14; box = box.parentElement, i++) {
-    const buttons = [...box.querySelectorAll('button')].filter(isIconButton)
+    const buttons = [...box.querySelectorAll('button, [role="button"]')].filter(isIconButton)
     if (!buttons.length) continue
     const { left, width } = box.getBoundingClientRect()
     const isRight = button => button.getBoundingClientRect().left > left + width / 2
@@ -103,10 +104,37 @@ function place(made, { box, neighbors }, input) {
   return null
 }
 
+const GAP_PX = 4
+
+/** Floats over the chat box, beside its neighbor, and keeps the text clear of it. */
+function float({ host }, { box, neighbors: [{ button, where }] }, input) {
+  if (getComputedStyle(box).position === 'static') box.style.position = 'relative'
+  const outer = box.getBoundingClientRect()
+  const beside = button.getBoundingClientRect()
+  const { borderLeftWidth, borderRightWidth, borderBottomWidth } = getComputedStyle(box)
+  Object.assign(host.style, {
+    position: 'absolute', zIndex: '1',
+    bottom: `${outer.bottom - beside.bottom - parseFloat(borderBottomWidth)}px`,
+    // Measured from the button's own side, so it stays put when the box is resized.
+    ...(where === 'before'
+      ? { right: `${outer.right - beside.left + GAP_PX - parseFloat(borderRightWidth)}px` }
+      : { left: `${beside.right - outer.left + GAP_PX - parseFloat(borderLeftWidth)}px` }),
+  })
+  if (host.parentElement !== box) box.append(host)
+  const [ours, text] = [host, input].map(e => e.getBoundingClientRect())
+  if (!overlaps(ours, text)) return
+  const [side, room] = where === 'before' ? ['paddingRight', text.right - ours.left] : ['paddingLeft', ours.right - text.left]
+  if (parseFloat(getComputedStyle(input)[side]) < room) input.style[side] = `${room + GAP_PX}px`
+}
+
+/** How the button was placed, for the log. */
+export let placement = 'not placed'
+
 /** Returns a function that takes the button away for good. */
 export function keepOpenButton(onPress) {
   const made = create(onPress)
   let neighbor = null
+  let floating = null // Where it floats, when it can't sit in line.
   let timer = null
   let retryAt = 0
 
@@ -126,12 +154,23 @@ export function keepOpenButton(onPress) {
     for (const other of document.querySelectorAll(TAG)) if (other !== made.host) other.remove()
     const input = findInput()
     const { width } = made.host.getBoundingClientRect()
-    if (made.host.isConnected && width && input) {
-      // Follow the site when it switches between light and dark.
-      if (neighbor?.isConnected && neighbor.getClientRects().length) copyLook(made, neighbor)
+    const isInPlace = made.host.isConnected && width && input && neighbor?.isConnected && neighbor.getClientRects().length
+      && !overlaps(made.host.getBoundingClientRect(), neighbor.getBoundingClientRect())
+    if (isInPlace) {
+      copyLook(made, neighbor) // Follows the site between light and dark.
+      if (floating) float(made, floating, input)
     } else if (input && Date.now() >= retryAt) {
+      made.host.remove()
       const found = findNeighbors(input)
+      floating = null
       neighbor = found && place(made, found, input)
+      if (found && !neighbor) {
+        floating = found
+        neighbor = found.neighbors[0].button
+        copyLook(made, neighbor)
+        float(made, found, input)
+      }
+      placement = !found ? 'no neighbor' : floating ? 'floating' : 'in line'
       if (!neighbor) {
         retryAt = Date.now() + RETRY_MS
         setTimeout(schedule, RETRY_MS)

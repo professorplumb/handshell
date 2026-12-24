@@ -20,8 +20,16 @@ var mintBody = (model = DEFAULT_MODEL) => ({
 });
 
 // src/common/mint.js
+var TIMEOUT_MS = 2e4;
 async function post(url, headers, body) {
-  const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  }).catch(() => {
+    throw new Error("network_failed");
+  });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error?.code ?? data.error ?? "server_error");
   return data;
@@ -138,7 +146,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (!isOurs || !Object.hasOwn(REQUESTS, message?.type)) return;
   REQUESTS[message.type](message).then(
     (result) => reply(result ?? {}),
-    (error) => reply({ error: error instanceof TypeError ? "server_unreachable" : error.message })
+    (error) => reply({ error: error.message })
   );
   return true;
 });

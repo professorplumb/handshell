@@ -1,14 +1,19 @@
-/** Event timings for troubleshooting. Kept in memory until downloaded. */
+/**
+ * Event timings for troubleshooting. Kept in memory until the window or panel
+ * closes, however often signing or the camera is turned off and on. When full
+ * (about 2 MB, many hours of use), the oldest entries go first.
+ */
+const MAX_ENTRIES = 20_000
 const entries = []
 
 export function record(source, detail) {
   entries.push({ ms: Math.round(performance.now()), source, ...detail })
-  if (entries.length > 5000) entries.shift()
+  if (entries.length > MAX_ENTRIES) entries.shift()
 }
 
-export function recordSignSpeak({ type, item_id, text, state, reason, queue_position, confidence, usage, error, preroll_frames }, source = 'sign-speak') {
+export function recordSignSpeak({ type, item_id, text, state, reason, queue_position, confidence, usage, error, preroll_frames, status, frames, attempt }, source = 'sign-speak') {
   record(source, {
-    type, item_id, text, state, reason, queue_position, confidence, usage, preroll_frames,
+    type, item_id, text, state, reason, queue_position, confidence, usage, preroll_frames, status, frames, attempt,
     error: error && { code: error.code, message: error.message },
   })
 }

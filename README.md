@@ -46,6 +46,10 @@ Sign to Claude, ChatGPT or Gemini in Chrome, on claude.ai, chatgpt.com and gemin
 4. Press the hand button, wait for "Ready for signing", then sign. The first time, allow the camera in the tab that opens.
 5. After a short countdown, your message goes into the chat box. Press Send there, or sign more to add to it.
 
+**Send automatically:** turn this on in Settings to have Handshell press Send too. It is off by default. Check each site's rules on automated use first. If the chat box already has text in it, Handshell leaves sending to you.
+
+**If something goes wrong:** use **Download test log** in Settings before closing the panel. The log covers everything since the panel opened, and is lost when it closes. It includes your translated messages, but no video, codes or keys.
+
 How the parts divide the work:
 
 | File | Job |

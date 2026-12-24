@@ -21,6 +21,14 @@ const LABELS = {
   reading: 'Reading your signing...',
 }
 
+// What `starting` is waiting for, so a slow step can be named.
+const STEPS = {
+  camera: 'Starting the camera...',
+  secret: 'Contacting the server...',
+  connect: 'Connecting to Sign-Speak...',
+}
+const SLOW_MS = 5000
+
 /** A setting that is remembered on this computer. */
 function remember(select, name, fallback) {
   select.value = localStorage.getItem(name) ?? fallback
@@ -38,7 +46,7 @@ export function startStudio({ mint, onAccessProblem, explainFirst = () => undefi
   const say = text => { $('message').textContent = text }
 
   app.subscribe(({ state, previous, event }) => {
-    record('app', { event: event.type, state: `${previous} > ${state}` })
+    record('app', { event: event.type, state: `${previous} > ${state}`, step: event.step, reason: event.reason })
   })
 
   for (const { id, name, note, isDisabled } of MODELS) {
@@ -69,9 +77,24 @@ export function startStudio({ mint, onAccessProblem, explainFirst = () => undefi
     toggleButton(app, { id: 'hand-button', icon: 'hand', name: 'Signing', press: 'hand', isOn: isSigningOn }),
   )
 
+  let slow
+  let isNoticeShown = false
+  const notice = text => { isNoticeShown = true; say(text) }
+  app.subscribe(({ state, event }) => {
+    clearTimeout(slow)
+    $('status').textContent = (event.type === 'step' && STEPS[event.step]) || LABELS[state]
+    if (event.type === 'reconnecting') notice('That took too long. Trying again...')
+    if (event.type === 'ready' && isNoticeShown) {
+      isNoticeShown = false
+      say('')
+    }
+    if (event.step === 'secret') {
+      slow = setTimeout(() => notice('The server may be waking up. This can take a minute.'), SLOW_MS)
+    }
+  })
+
   app.subscribe(({ state }) => {
     $('camera').dataset.state = state
-    $('status').textContent = LABELS[state]
     $('text').classList.toggle('off', !isSigningOn(state))
     document.title = `${isConnected(state) ? 'Signing ON' : 'Signing off'} - Handshell`
   })

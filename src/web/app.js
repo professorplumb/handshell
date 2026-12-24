@@ -33,7 +33,7 @@ function sendToAgent() {
   startReviewBox({
     app,
     say,
-    action: 'Sending',
+    action: () => 'Sending',
     describeOther: other => `Claude will also see the live version: ${other}`,
     send,
   })

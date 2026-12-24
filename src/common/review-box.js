@@ -2,10 +2,11 @@
 import { Review } from './review.js'
 import { isSigningOn } from './state.js'
 
+const SLIDE_PX = 40
 const $ = id => document.getElementById(id)
 
 /**
- * @param action what the countdown leads to, such as "Sending"
+ * @param action returns what the countdown leads to, such as "Sending"
  * @param describeOther words for the live version, or nothing to leave it out
  * @param send delivers a message. It throws an error for the person if it can't.
  */
@@ -18,15 +19,17 @@ export function startReviewBox({ app, say, action, describeOther, send }) {
 
   app.subscribe(({ state, event }) => {
     if (event.type === 'signs') review.signing(event.text)
+    // A new connection can't finish what the old one was reading.
+    if (event.type === 'reconnecting' && review.phase === 'signing') review.done('')
     if (event.type === 'translated') review.done(event.text, event.live)
     if (!isSigningOn(state)) review.hold()
   })
 
   // The review controls show in these phases only.
   const NOTES = {
-    countdown: left => `${action} in ${left}. Sign again to add more.`,
+    countdown: left => `${action()} in ${left}. Sign again to add more.`,
     paused: () => 'Paused. Continue when you are ready.',
-    sent: () => `${action}...`,
+    sent: () => `${action()}...`,
   }
 
   function draw() {
@@ -44,7 +47,7 @@ export function startReviewBox({ app, say, action, describeOther, send }) {
   }
 
   async function deliver(text, other) {
-    say(`${action}...`)
+    say(`${action()}...`)
     try {
       await send(text, other)
     } catch (error) {
@@ -54,15 +57,29 @@ export function startReviewBox({ app, say, action, describeOther, send }) {
     }
   }
 
+  /**
+   * A click counts only on release, so stop the clock as soon as a button is
+   * pressed. Capturing the pointer means a small slide off the button still
+   * counts. A long one doesn't, so people can change their mind.
+   */
+  function onPress(button, action) {
+    button.onpointerdown = e => {
+      button.setPointerCapture(e.pointerId)
+      review.hold()
+    }
+    button.onkeydown = e => { if (e.key === ' ') review.hold() }
+    button.onclick = e => {
+      const { left, right, top, bottom } = button.getBoundingClientRect()
+      const isNear = e.clientX > left - SLIDE_PX && e.clientX < right + SLIDE_PX
+        && e.clientY > top - SLIDE_PX && e.clientY < bottom + SLIDE_PX
+      if (!e.detail || isNear) action() // Keys and scripts have no position.
+    }
+  }
+
   $('text').onfocus = () => { if (review.phase === 'countdown') review.hold() }
   $('text').oninput = () => review.edit($('text').value)
-  // A click counts only on release, so stop the clock as soon as a button is pressed.
-  for (const button of [$('cancel'), $('send')]) {
-    button.onpointerdown = () => review.hold()
-    button.onkeydown = e => { if (e.key === ' ') review.hold() }
-  }
-  $('cancel').onclick = () => { review.cancel(); say('Message canceled.') }
-  $('send').onclick = () => review.send()
+  onPress($('cancel'), () => { review.cancel(); say('Message canceled.') })
+  onPress($('send'), () => review.send())
   $('review-setting').hidden = false
   $('seconds').value = String(review.seconds)
   $('seconds').onchange = () => {

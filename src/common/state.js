@@ -9,6 +9,9 @@
  *   listening  signing on, no signing right now
  *   reading    signing on, translating
  *
+ * Nothing may wait in `starting` for ever: Session gives each step a time limit,
+ * then tries again (`reconnecting`) or gives up with a reason (`sessionLost`).
+ *
  * Turning signing on also turns the camera on. Turning the camera off also
  * turns signing off. So "camera off, signing on" can't happen.
  */
@@ -22,10 +25,10 @@ const whileSigningIsOn = {
 export const TRANSITIONS = {
   off: { camera: 'preview', hand: 'starting' },
   preview: { camera: 'off', hand: 'starting', cameraLost: 'off' },
-  starting: { ...whileSigningIsOn, queued: 'waiting', ready: 'listening' },
-  waiting: { ...whileSigningIsOn, ready: 'listening' },
-  listening: { ...whileSigningIsOn, signs: 'reading', translated: 'listening' },
-  reading: { ...whileSigningIsOn, signs: 'reading', translated: 'listening' },
+  starting: { ...whileSigningIsOn, step: 'starting', reconnecting: 'starting', queued: 'waiting', ready: 'listening' },
+  waiting: { ...whileSigningIsOn, reconnecting: 'starting', ready: 'listening' },
+  listening: { ...whileSigningIsOn, reconnecting: 'starting', signs: 'reading', translated: 'listening' },
+  reading: { ...whileSigningIsOn, reconnecting: 'starting', signs: 'reading', translated: 'listening' },
 }
 
 export const isCameraOn = state => state !== 'off'

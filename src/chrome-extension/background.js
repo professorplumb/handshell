@@ -80,7 +80,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (!isOurs || !Object.hasOwn(REQUESTS, message?.type)) return
   REQUESTS[message.type](message).then(
     result => reply(result ?? {}),
-    error => reply({ error: error instanceof TypeError ? 'server_unreachable' : error.message }),
+    error => reply({ error: error.message }),
   )
   return true
 })

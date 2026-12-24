@@ -3,12 +3,12 @@
  * opens the panel. It never sees the camera, codes or keys.
  */
 import { addIntro, addSigned, isIntroduced } from './chat-box.js'
-import { keepOpenButton } from './open-button.js'
+import { keepOpenButton, placement } from './open-button.js'
 
 const REQUESTS = {
-  addSigned: ({ text }) => addSigned(text),
-  addIntro: () => addIntro(),
-  isIntroduced: async () => ({ ok: true, isIntroduced: isIntroduced() }),
+  addSigned: ({ text, isSending }) => addSigned(text, isSending),
+  addIntro: ({ isSending }) => addIntro(isSending),
+  isIntroduced: async () => ({ ok: true, isIntroduced: isIntroduced(), button: placement }),
 }
 
 // Chrome can run this twice in a page that is open during an install. The newest

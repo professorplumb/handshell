@@ -60,7 +60,37 @@
     selection.selectAllChildren(input);
     selection.collapseToEnd();
   }
-  async function add(compose) {
+  var wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  async function waitFor(find, ms) {
+    for (const end = Date.now() + ms; Date.now() < end; await wait(50)) {
+      const found = find();
+      if (found) return found;
+    }
+    return null;
+  }
+  var describe = (button) => [button.id, button.getAttribute("data-testid"), button.getAttribute("aria-label")].join(" ");
+  function findButtons(input) {
+    for (let box = input.parentElement, i = 0; box && box !== document.body && i < 14; box = box.parentElement, i++) {
+      const buttons = [...box.querySelectorAll('button, [role="button"]')].filter(isVisible);
+      const stop = buttons.find((button) => /\bstop\b/i.test(describe(button)));
+      const send2 = buttons.find((button) => /\b(send|submit)\b/i.test(describe(button)) && !/feedback/i.test(describe(button))) ?? buttons.find((button) => button !== stop && button.matches('form [type="submit"]'));
+      if (send2 || stop) return { send: send2, stop };
+    }
+    return {};
+  }
+  var isEnabled = (button) => !button.disabled && button.getAttribute("aria-disabled") !== "true";
+  async function send(input) {
+    const button = await waitFor(() => {
+      const { send: send2 } = findButtons(input);
+      return send2 && isEnabled(send2) ? send2 : null;
+    }, 1500);
+    if (!button && findButtons(input).stop) return { ok: true, notSent: "busy" };
+    if (button) button.click();
+    else input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true }));
+    const isSent = await waitFor(() => !input.isConnected || !read(input), 2500);
+    return isSent ? { ok: true, isSent: true } : { ok: true, notSent: "not_sent" };
+  }
+  async function add(compose, isSending) {
     const input = findInput();
     if (!input) return { error: "no_chat_box" };
     const before = read(input);
@@ -68,18 +98,20 @@
     if (!text) return { ok: true };
     moveCursorToEnd(input);
     document.execCommand("insertText", false, before ? ` ${text}` : text);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    return read(input) === squash(`${before} ${text}`) ? { ok: true } : { error: "not_inserted" };
+    await wait(50);
+    if (read(input) !== squash(`${before} ${text}`)) return { error: "not_inserted" };
+    if (!isSending) return { ok: true };
+    return before ? { ok: true, notSent: "had_text" } : send(input);
   }
   function isIntroduced() {
     const input = findInput();
     return hasIntro(squash(document.body.innerText)) || !!input && hasIntro(read(input));
   }
-  var addIntro = () => add(() => isIntroduced() ? "" : `${INTRO_LINE} ${INTRO_ONLY}`);
-  var addSigned = (signed) => add((before) => [
+  var addIntro = (isSending) => add(() => isIntroduced() ? "" : `${INTRO_LINE} ${INTRO_ONLY}`, isSending);
+  var addSigned = (signed, isSending) => add((before) => [
     !isIntroduced() && INTRO_LINE,
     isMarked(before) ? signed : mark({ text: signed })
-  ].filter(Boolean).join(" "));
+  ].filter(Boolean).join(" "), isSending);
 
   // src/common/icons.js
   var HANDSHELL_ICON = '<circle cx="7" cy="14" r="4"/><path d="M10 11 9.5 4.5a1.5 1.5 0 0 1 3-.3L13.2 10l1.3-6.200a1.5 1.5 0 0 1 3 .6L16.200 11l1.900-3.700a1.5 1.5 0 0 1 2.700 1.300L18 15c-.8 3-2.500 6-6 6-2.300 0-3.500-1-4.500-3"/>';
@@ -119,11 +151,11 @@
   var isClear = (color) => color === "transparent" || /[,/]\s*0\)$/.test(color);
   function isIconButton(button) {
     const { width, height } = button.getBoundingClientRect();
-    return width >= 24 && width <= 48 && Math.abs(width - height) <= 4 && !button.innerText.trim().includes(" ") && isClear(getComputedStyle(button).backgroundColor);
+    return width >= 24 && width <= 56 && Math.abs(width - height) <= 4 && isClear(getComputedStyle(button).backgroundColor);
   }
   function findNeighbors(input) {
     for (let box = input.parentElement, i = 0; box && box !== document.body && i < 14; box = box.parentElement, i++) {
-      const buttons = [...box.querySelectorAll("button")].filter(isIconButton);
+      const buttons = [...box.querySelectorAll('button, [role="button"]')].filter(isIconButton);
       if (!buttons.length) continue;
       const { left, width } = box.getBoundingClientRect();
       const isRight = (button) => button.getBoundingClientRect().left > left + width / 2;
@@ -167,9 +199,30 @@
     }
     return null;
   }
+  var GAP_PX = 4;
+  function float({ host }, { box, neighbors: [{ button, where }] }, input) {
+    if (getComputedStyle(box).position === "static") box.style.position = "relative";
+    const outer = box.getBoundingClientRect();
+    const beside = button.getBoundingClientRect();
+    const { borderLeftWidth, borderRightWidth, borderBottomWidth } = getComputedStyle(box);
+    Object.assign(host.style, {
+      position: "absolute",
+      zIndex: "1",
+      bottom: `${outer.bottom - beside.bottom - parseFloat(borderBottomWidth)}px`,
+      // Measured from the button's own side, so it stays put when the box is resized.
+      ...where === "before" ? { right: `${outer.right - beside.left + GAP_PX - parseFloat(borderRightWidth)}px` } : { left: `${beside.right - outer.left + GAP_PX - parseFloat(borderLeftWidth)}px` }
+    });
+    if (host.parentElement !== box) box.append(host);
+    const [ours, text] = [host, input].map((e) => e.getBoundingClientRect());
+    if (!overlaps(ours, text)) return;
+    const [side, room] = where === "before" ? ["paddingRight", text.right - ours.left] : ["paddingLeft", ours.right - text.left];
+    if (parseFloat(getComputedStyle(input)[side]) < room) input.style[side] = `${room + GAP_PX}px`;
+  }
+  var placement = "not placed";
   function keepOpenButton(onPress) {
     const made = create(onPress);
     let neighbor = null;
+    let floating = null;
     let timer = null;
     let retryAt = 0;
     let isStopped = false;
@@ -186,11 +239,22 @@
       for (const other of document.querySelectorAll(TAG)) if (other !== made.host) other.remove();
       const input = findInput();
       const { width } = made.host.getBoundingClientRect();
-      if (made.host.isConnected && width && input) {
-        if (neighbor?.isConnected && neighbor.getClientRects().length) copyLook(made, neighbor);
+      const isInPlace = made.host.isConnected && width && input && neighbor?.isConnected && neighbor.getClientRects().length && !overlaps(made.host.getBoundingClientRect(), neighbor.getBoundingClientRect());
+      if (isInPlace) {
+        copyLook(made, neighbor);
+        if (floating) float(made, floating, input);
       } else if (input && Date.now() >= retryAt) {
+        made.host.remove();
         const found = findNeighbors(input);
+        floating = null;
         neighbor = found && place(made, found, input);
+        if (found && !neighbor) {
+          floating = found;
+          neighbor = found.neighbors[0].button;
+          copyLook(made, neighbor);
+          float(made, found, input);
+        }
+        placement = !found ? "no neighbor" : floating ? "floating" : "in line";
         if (!neighbor) {
           retryAt = Date.now() + RETRY_MS;
           setTimeout(schedule, RETRY_MS);
@@ -211,9 +275,9 @@
 
   // src/chrome-extension/content.js
   var REQUESTS = {
-    addSigned: ({ text }) => addSigned(text),
-    addIntro: () => addIntro(),
-    isIntroduced: async () => ({ ok: true, isIntroduced: isIntroduced() })
+    addSigned: ({ text, isSending }) => addSigned(text, isSending),
+    addIntro: ({ isSending }) => addIntro(isSending),
+    isIntroduced: async () => ({ ok: true, isIntroduced: isIntroduced(), button: placement })
   };
   globalThis.stopHandshell?.();
   function answer(message, sender, reply) {

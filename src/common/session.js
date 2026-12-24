@@ -5,6 +5,13 @@ import { SignSpeak } from './signspeak.js'
 const QUEUE_NOTICE_MS = 8000
 const NO_RESULT_MS = 10_000
 const IDLE_MS = 5 * 60_000
+// Connecting usually takes about 2 seconds. Sometimes it never finishes.
+const CONNECT_MS = 8000
+const ADMIT_MS = 15_000
+const MAX_TRIES = 3
+// While connected, make sure that video is really going out.
+const VIDEO_CHECK_MS = 2000
+const MAX_STILL_CHECKS = 3
 // Video from just before signing was noticed, so the first sign isn't lost.
 // Sign-Speak's own automatic start appeared to use about this much.
 const PREROLL_MS = 2500
@@ -26,14 +33,16 @@ export class Session {
   #mint
   #log
   #pauseMs
+  #connect
   #run = null
 
-  constructor(app, { camera, mint, log, pauseMs }) {
+  constructor(app, { camera, mint, log, pauseMs, connect = options => new SignSpeak(options) }) {
     this.#app = app
     this.#camera = camera
     this.#mint = mint
     this.#log = log
     this.#pauseMs = pauseMs
+    this.#connect = connect
     app.subscribe(({ state }) => {
       if (isSigningOn(state) && !this.#run) void this.#start()
       if (!isSigningOn(state) && this.#run) this.#stop()
@@ -41,29 +50,87 @@ export class Session {
   }
 
   async #start() {
-    const run = (this.#run = { timers: {}, isOpen: false, hasPreroll: true, stoppedAt: 0, live: '', connection: null })
-    const isCurrent = () => this.#run === run
+    // `attempt` names a connection, so late news from an old one is ignored.
+    const run = (this.#run = { timers: {}, attempt: 1, triesLeft: MAX_TRIES, stream: null, connection: null })
+    this.#app.dispatch('step', { step: 'camera' })
+    run.stream = await this.#camera.ready
+    // Without a stream, the camera has already said why.
+    if (run.stream && this.#run === run) await this.#open(run)
+  }
+
+  async #open(run) {
+    const { attempt, stream } = run
+    const isCurrent = () => this.#run === run && run.attempt === attempt
+    run.triesLeft -= 1
+    Object.assign(run, { isReady: false, isOpen: false, hasPreroll: true, stoppedAt: 0, live: '', frames: 0, stillChecks: 0 })
     try {
-      const stream = await this.#camera.ready
-      if (!stream || !isCurrent()) return
+      this.#app.dispatch('step', { step: 'secret' })
       const secret = await this.#mint()
       if (!isCurrent()) return
-      run.connection = new SignSpeak({
+      this.#app.dispatch('step', { step: 'connect' })
+      this.#timer(run, 'connect', CONNECT_MS, () => this.#retry(run, 'no_answer'))
+      run.connection = this.#connect({
         stream,
+        log: detail => this.#log({ ...detail, attempt }, 'connection'),
         onEvent: event => { if (isCurrent()) this.#receive(run, event) },
-        onClose: reason => { if (isCurrent()) this.#app.dispatch('sessionLost', { reason }) },
+        onClose: reason => {
+          if (!isCurrent()) return
+          if (reason === 'connection_lost' && !run.isReady) return this.#retry(run, reason)
+          this.#app.dispatch('sessionLost', { reason })
+        },
       })
-      this.#rest(run)
       await run.connection.open(secret)
     } catch (error) {
-      if (isCurrent()) this.#app.dispatch('sessionLost', { reason: error.message })
+      if (!isCurrent()) return
+      // A network failure is worth another try. A refusal isn't.
+      const isNetwork = error instanceof TypeError || error.message === 'network_failed'
+      if (isNetwork) return this.#retry(run, error.message)
+      this.#app.dispatch('sessionLost', { reason: error.message })
     }
+  }
+
+  /** Drops this connection and opens a new one, a few times at most. */
+  #retry(run, reason) {
+    this.#log({ type: 'retry', reason, attempt: run.attempt }, 'connection')
+    if (!run.triesLeft) return this.#app.dispatch('sessionLost', { reason: 'connect_timeout' })
+    const old = run.connection
+    this.#clear(run)
+    run.connection = null
+    run.attempt += 1
+    old?.close()
+    this.#app.dispatch('reconnecting')
+    if (this.#run === run) void this.#open(run)
+  }
+
+  /** Sometimes a connection is ready but carries no video, so nothing is read. */
+  #watchVideo(run, connection) {
+    this.#timer(run, 'video', VIDEO_CHECK_MS, async () => {
+      const frames = await connection.framesSent()
+      if (this.#run !== run || run.connection !== connection) return
+      if (frames !== null && frames <= run.frames) {
+        run.stillChecks += 1
+        const isMuted = !!run.stream.getVideoTracks()[0]?.muted
+        this.#log({ type: 'no_new_frames', frames, state: isMuted ? 'camera_muted' : 'camera_ok' }, 'connection')
+        if (run.stillChecks >= MAX_STILL_CHECKS) {
+          return isMuted ? this.#app.dispatch('cameraLost', { reason: 'camera_timeout' }) : this.#retry(run, 'no_video')
+        }
+      } else if (frames !== null) {
+        if (!run.frames) this.#log({ type: 'video_flowing', frames }, 'connection')
+        Object.assign(run, { frames, stillChecks: 0, triesLeft: MAX_TRIES }) // It works.
+      }
+      this.#watchVideo(run, connection)
+    })
+  }
+
+  #clear(run) {
+    Object.values(run.timers).forEach(clearTimeout)
+    run.timers = {}
   }
 
   #stop() {
     const run = this.#run
     this.#run = null
-    Object.values(run.timers).forEach(clearTimeout)
+    this.#clear(run)
     run.connection?.close()
   }
 
@@ -80,14 +147,20 @@ export class Session {
   #receive(run, event) {
     this.#log(event)
     switch (event.type) {
+      case 'session.created':
+        return this.#timer(run, 'connect', ADMIT_MS, () => this.#retry(run, 'not_admitted'))
       case 'session.waiting':
+        clearTimeout(run.timers.connect) // In line, which can take minutes.
         if (!run.timers.queue) {
           this.#timer(run, 'queue', QUEUE_NOTICE_MS, () => this.#app.dispatch('queued'))
         }
         return
       case 'session.admitted':
         clearTimeout(run.timers.queue)
+        clearTimeout(run.timers.connect)
+        run.isReady = true
         run.stoppedAt = performance.now()
+        this.#watchVideo(run, run.connection)
         return this.#app.dispatch('ready')
       case 'error':
         // Its limit isn't documented: if ours is refused, start without it.

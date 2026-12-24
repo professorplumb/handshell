@@ -7,10 +7,11 @@ export class SignSpeak {
   #callUrl = null
   #secret = null
   #candidates = []
+  #trickling = Promise.resolve()
   #isClosed = false
 
-  constructor({ stream, onEvent, onClose }) {
-    Object.assign(this, { stream, onEvent, onClose })
+  constructor({ stream, onEvent, onClose, log = () => {} }) {
+    Object.assign(this, { stream, onEvent, onClose, log })
   }
 
   async open({ client_secret, ice_servers }) {
@@ -20,6 +21,7 @@ export class SignSpeak {
     this.#events.onmessage = e => this.#receive(e.data)
     this.#events.onclose = () => this.close('connection_lost')
     pc.onconnectionstatechange = () => {
+      this.log({ type: 'connection', state: pc.connectionState })
       if (pc.connectionState === 'failed') this.close('connection_lost')
     }
     pc.onicecandidate = ({ candidate }) => {
@@ -37,6 +39,7 @@ export class SignSpeak {
       headers: { Authorization: `Bearer ${this.#secret}`, 'Content-Type': 'application/sdp' },
       body: pc.localDescription.sdp,
     })
+    this.log({ type: 'call', status: response.status })
     if (response.status !== 201) {
       const { error } = await response.json().catch(() => ({}))
       throw new Error(error?.code ?? `call_failed_${response.status}`)
@@ -70,14 +73,34 @@ export class SignSpeak {
       lines.push(`m=${kind} 9 UDP/TLS/RTP/SAVPF 0`, `a=mid:${mid}`, ...candidates)
     }
     if (isLast) lines.push('a=end-of-candidates')
-    fetch(this.#callUrl, {
+    // One at a time: "end of candidates" must not overtake the candidates.
+    const body = lines.join('\r\n') + '\r\n'
+    this.#trickling = this.#trickling.then(() => this.#sendCandidates(body))
+  }
+
+  async #sendCandidates(body, isRetry = false) {
+    if (this.#isClosed) return
+    const response = await fetch(this.#callUrl, {
       method: 'PATCH',
       headers: {
         Authorization: `Bearer ${this.#secret}`,
         'Content-Type': 'application/trickle-ice-sdpfrag',
       },
-      body: lines.join('\r\n') + '\r\n',
-    }).catch(() => {})
+      body,
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => null)
+    if (response?.ok || this.#isClosed) return
+    this.log({ type: 'candidates_refused', status: response?.status ?? 0 })
+    if (!isRetry) await this.#sendCandidates(body, true)
+  }
+
+  /** How many video frames have gone out, or null if that isn't known. */
+  async framesSent() {
+    const stats = await this.#pc?.getStats?.().catch(() => null)
+    for (const item of stats?.values() ?? []) {
+      if (item.type === 'outbound-rtp' && item.kind === 'video') return item.framesSent ?? null
+    }
+    return null
   }
 
   send(type, fields = {}) {

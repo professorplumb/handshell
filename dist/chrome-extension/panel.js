@@ -1,3 +1,36 @@
+// src/common/log.js
+var MAX_ENTRIES = 2e4;
+var entries = [];
+function record(source, detail) {
+  entries.push({ ms: Math.round(performance.now()), source, ...detail });
+  if (entries.length > MAX_ENTRIES) entries.shift();
+}
+function recordSignSpeak({ type, item_id, text, state, reason, queue_position, confidence, usage, error, preroll_frames, status, frames, attempt }, source = "sign-speak") {
+  record(source, {
+    type,
+    item_id,
+    text,
+    state,
+    reason,
+    queue_position,
+    confidence,
+    usage,
+    preroll_frames,
+    status,
+    frames,
+    attempt,
+    error: error && { code: error.code, message: error.message }
+  });
+}
+function save(name, text) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1e3);
+}
+var saveLog = () => save("handshell-log.txt", entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n");
+
 // src/common/prompt.js
 var MIX_UPS = [
   ["insect", "a software bug"],
@@ -28,6 +61,7 @@ var REASONS = {
   invites_unavailable: "Invite codes are not set up on this server yet.",
   too_many_attempts: "Too many sessions started. Wait a while, then try again.",
   server_unreachable: "Handshell could not reach its server. Check your internet connection, then try again.",
+  network_failed: "The network request failed. Check your internet connection, then try again.",
   no_access: "Enter your invite code or API key to continue.",
   invalid_api_key: "Sign-Speak did not accept that key.",
   wrong_key_type: "That is not the right kind of key. Use one that starts with s8k_sk_.",
@@ -38,6 +72,8 @@ var REASONS = {
   overloaded: BUSY,
   connection_lost: "The connection to Sign-Speak was lost. Turn signing on to reconnect.",
   idle: "Signing turned off after 5 minutes without any signing.",
+  connect_timeout: "Handshell could not connect to Sign-Speak after several tries. Check your internet connection, then turn signing on again.",
+  camera_timeout: "The camera is not sending any video. Close other apps that use it, then try again.",
   camera_lost: "The camera was disconnected.",
   NotAllowedError: "Camera access is blocked. Allow it in your browser settings, then try again.",
   NotFoundError: "No camera was found.",
@@ -148,10 +184,10 @@ var whileSigningIsOn = {
 var TRANSITIONS = {
   off: { camera: "preview", hand: "starting" },
   preview: { camera: "off", hand: "starting", cameraLost: "off" },
-  starting: { ...whileSigningIsOn, queued: "waiting", ready: "listening" },
-  waiting: { ...whileSigningIsOn, ready: "listening" },
-  listening: { ...whileSigningIsOn, signs: "reading", translated: "listening" },
-  reading: { ...whileSigningIsOn, signs: "reading", translated: "listening" }
+  starting: { ...whileSigningIsOn, step: "starting", reconnecting: "starting", queued: "waiting", ready: "listening" },
+  waiting: { ...whileSigningIsOn, reconnecting: "starting", ready: "listening" },
+  listening: { ...whileSigningIsOn, reconnecting: "starting", signs: "reading", translated: "listening" },
+  reading: { ...whileSigningIsOn, reconnecting: "starting", signs: "reading", translated: "listening" }
 };
 var isCameraOn = (state) => state !== "off";
 var isSigningOn = (state) => state !== "off" && state !== "preview";
@@ -187,6 +223,7 @@ var App = class {
 };
 
 // src/common/review-box.js
+var SLIDE_PX = 40;
 var $ = (id) => document.getElementById(id);
 function startReviewBox({ app: app2, say: say2, action, describeOther, send }) {
   const review = new Review({
@@ -196,13 +233,14 @@ function startReviewBox({ app: app2, say: say2, action, describeOther, send }) {
   });
   app2.subscribe(({ state, event }) => {
     if (event.type === "signs") review.signing(event.text);
+    if (event.type === "reconnecting" && review.phase === "signing") review.done("");
     if (event.type === "translated") review.done(event.text, event.live);
     if (!isSigningOn(state)) review.hold();
   });
   const NOTES = {
-    countdown: (left) => `${action} in ${left}. Sign again to add more.`,
+    countdown: (left) => `${action()} in ${left}. Sign again to add more.`,
     paused: () => "Paused. Continue when you are ready.",
-    sent: () => `${action}...`
+    sent: () => `${action()}...`
   };
   function draw() {
     const { phase, text, live, left, seconds } = review;
@@ -218,7 +256,7 @@ function startReviewBox({ app: app2, say: say2, action, describeOther, send }) {
     if ($("countdown").textContent !== note) $("countdown").textContent = note;
   }
   async function deliver(text, other) {
-    say2(`${action}...`);
+    say2(`${action()}...`);
     try {
       await send(text, other);
     } catch (error) {
@@ -226,21 +264,29 @@ function startReviewBox({ app: app2, say: say2, action, describeOther, send }) {
       say2(error.message);
     }
   }
+  function onPress(button, action2) {
+    button.onpointerdown = (e) => {
+      button.setPointerCapture(e.pointerId);
+      review.hold();
+    };
+    button.onkeydown = (e) => {
+      if (e.key === " ") review.hold();
+    };
+    button.onclick = (e) => {
+      const { left, right, top, bottom } = button.getBoundingClientRect();
+      const isNear = e.clientX > left - SLIDE_PX && e.clientX < right + SLIDE_PX && e.clientY > top - SLIDE_PX && e.clientY < bottom + SLIDE_PX;
+      if (!e.detail || isNear) action2();
+    };
+  }
   $("text").onfocus = () => {
     if (review.phase === "countdown") review.hold();
   };
   $("text").oninput = () => review.edit($("text").value);
-  for (const button of [$("cancel"), $("send")]) {
-    button.onpointerdown = () => review.hold();
-    button.onkeydown = (e) => {
-      if (e.key === " ") review.hold();
-    };
-  }
-  $("cancel").onclick = () => {
+  onPress($("cancel"), () => {
     review.cancel();
     say2("Message canceled.");
-  };
-  $("send").onclick = () => review.send();
+  });
+  onPress($("send"), () => review.send());
   $("review-setting").hidden = false;
   $("seconds").value = String(review.seconds);
   $("seconds").onchange = () => {
@@ -275,12 +321,35 @@ function toggleButton(app2, { id, icon, name, press, isOn }) {
 }
 
 // src/common/camera.js
+var OPEN_MS = 8e3;
+var VIDEO = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } };
+var stop = (stream) => stream?.getTracks().forEach((track) => track.stop());
+async function openCamera() {
+  const opening = navigator.mediaDevices.getUserMedia({ video: VIDEO });
+  const permission2 = await navigator.permissions?.query({ name: "camera" }).catch(() => null);
+  if (permission2?.state !== "granted") return opening;
+  let timer;
+  const tooLong = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error(), { name: "camera_timeout" })), OPEN_MS);
+  });
+  try {
+    return await Promise.race([opening, tooLong]);
+  } catch (error) {
+    opening.then(stop, () => {
+    });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 var Camera = class {
   /** Resolves to the stream, or null if the camera was refused or turned off. */
   ready = Promise.resolve(null);
   #app;
   #video;
   #isWanted = false;
+  #turn = null;
+  #stream = null;
   constructor(app2, video) {
     this.#app = app2;
     this.#video = video;
@@ -292,56 +361,31 @@ var Camera = class {
     });
   }
   async #open() {
+    const turn = this.#turn = {};
+    const isCurrent = () => this.#turn === turn;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }
-      });
-      if (!this.#isWanted) {
-        stream.getTracks().forEach((track) => track.stop());
+      const stream = await openCamera();
+      if (!isCurrent()) {
+        stop(stream);
         return null;
       }
-      stream.getVideoTracks()[0].onended = () => this.#app.dispatch("cameraLost", { reason: "camera_lost" });
-      this.#video.srcObject = stream;
+      stream.getVideoTracks()[0].onended = () => {
+        if (isCurrent()) this.#app.dispatch("cameraLost", { reason: "camera_lost" });
+      };
+      this.#video.srcObject = this.#stream = stream;
       return stream;
     } catch (error) {
-      this.#app.dispatch("cameraLost", { reason: error.name });
+      if (isCurrent()) this.#app.dispatch("cameraLost", { reason: error.name });
       return null;
     }
   }
   #close() {
+    this.#turn = null;
     this.#video.srcObject = null;
-    void this.ready.then((stream) => stream?.getTracks().forEach((track) => track.stop()));
+    stop(this.#stream);
+    this.#stream = null;
   }
 };
-
-// src/common/log.js
-var entries = [];
-function record(source, detail) {
-  entries.push({ ms: Math.round(performance.now()), source, ...detail });
-  if (entries.length > 5e3) entries.shift();
-}
-function recordSignSpeak({ type, item_id, text, state, reason, queue_position, confidence, usage, error, preroll_frames }, source = "sign-speak") {
-  record(source, {
-    type,
-    item_id,
-    text,
-    state,
-    reason,
-    queue_position,
-    confidence,
-    usage,
-    preroll_frames,
-    error: error && { code: error.code, message: error.message }
-  });
-}
-function save(name, text) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1e3);
-}
-var saveLog = () => save("handshell-log.txt", entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n");
 
 // src/common/session-config.js
 var API = "https://api.sign-speak.com/v1";
@@ -362,9 +406,11 @@ var SignSpeak = class {
   #callUrl = null;
   #secret = null;
   #candidates = [];
+  #trickling = Promise.resolve();
   #isClosed = false;
-  constructor({ stream, onEvent, onClose }) {
-    Object.assign(this, { stream, onEvent, onClose });
+  constructor({ stream, onEvent, onClose, log = () => {
+  } }) {
+    Object.assign(this, { stream, onEvent, onClose, log });
   }
   async open({ client_secret, ice_servers }) {
     this.#secret = client_secret.value;
@@ -373,6 +419,7 @@ var SignSpeak = class {
     this.#events.onmessage = (e) => this.#receive(e.data);
     this.#events.onclose = () => this.close("connection_lost");
     pc.onconnectionstatechange = () => {
+      this.log({ type: "connection", state: pc.connectionState });
       if (pc.connectionState === "failed") this.close("connection_lost");
     };
     pc.onicecandidate = ({ candidate }) => {
@@ -387,6 +434,7 @@ var SignSpeak = class {
       headers: { Authorization: `Bearer ${this.#secret}`, "Content-Type": "application/sdp" },
       body: pc.localDescription.sdp
     });
+    this.log({ type: "call", status: response.status });
     if (response.status !== 201) {
       const { error } = await response.json().catch(() => ({}));
       throw new Error(error?.code ?? `call_failed_${response.status}`);
@@ -418,15 +466,31 @@ var SignSpeak = class {
       lines.push(`m=${kind} 9 UDP/TLS/RTP/SAVPF 0`, `a=mid:${mid}`, ...candidates);
     }
     if (isLast) lines.push("a=end-of-candidates");
-    fetch(this.#callUrl, {
+    const body = lines.join("\r\n") + "\r\n";
+    this.#trickling = this.#trickling.then(() => this.#sendCandidates(body));
+  }
+  async #sendCandidates(body, isRetry = false) {
+    if (this.#isClosed) return;
+    const response = await fetch(this.#callUrl, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${this.#secret}`,
         "Content-Type": "application/trickle-ice-sdpfrag"
       },
-      body: lines.join("\r\n") + "\r\n"
-    }).catch(() => {
-    });
+      body,
+      signal: AbortSignal.timeout(5e3)
+    }).catch(() => null);
+    if (response?.ok || this.#isClosed) return;
+    this.log({ type: "candidates_refused", status: response?.status ?? 0 });
+    if (!isRetry) await this.#sendCandidates(body, true);
+  }
+  /** How many video frames have gone out, or null if that isn't known. */
+  async framesSent() {
+    const stats = await this.#pc?.getStats?.().catch(() => null);
+    for (const item of stats?.values() ?? []) {
+      if (item.type === "outbound-rtp" && item.kind === "video") return item.framesSent ?? null;
+    }
+    return null;
   }
   send(type, fields = {}) {
     if (this.#events?.readyState !== "open") return;
@@ -454,6 +518,11 @@ var SignSpeak = class {
 var QUEUE_NOTICE_MS = 8e3;
 var NO_RESULT_MS = 1e4;
 var IDLE_MS = 5 * 6e4;
+var CONNECT_MS = 8e3;
+var ADMIT_MS = 15e3;
+var MAX_TRIES = 3;
+var VIDEO_CHECK_MS = 2e3;
+var MAX_STILL_CHECKS = 3;
 var PREROLL_MS = 2500;
 var FALSE_START = /^\s*captioned by(\s+asl\S*)?\W*$/i;
 var clean = (text) => FALSE_START.test(text) ? "" : text;
@@ -463,45 +532,96 @@ var Session = class {
   #mint;
   #log;
   #pauseMs;
+  #connect;
   #run = null;
-  constructor(app2, { camera, mint, log, pauseMs }) {
+  constructor(app2, { camera, mint, log, pauseMs, connect = (options) => new SignSpeak(options) }) {
     this.#app = app2;
     this.#camera = camera;
     this.#mint = mint;
     this.#log = log;
     this.#pauseMs = pauseMs;
+    this.#connect = connect;
     app2.subscribe(({ state }) => {
       if (isSigningOn(state) && !this.#run) void this.#start();
       if (!isSigningOn(state) && this.#run) this.#stop();
     });
   }
   async #start() {
-    const run = this.#run = { timers: {}, isOpen: false, hasPreroll: true, stoppedAt: 0, live: "", connection: null };
-    const isCurrent = () => this.#run === run;
+    const run = this.#run = { timers: {}, attempt: 1, triesLeft: MAX_TRIES, stream: null, connection: null };
+    this.#app.dispatch("step", { step: "camera" });
+    run.stream = await this.#camera.ready;
+    if (run.stream && this.#run === run) await this.#open(run);
+  }
+  async #open(run) {
+    const { attempt, stream } = run;
+    const isCurrent = () => this.#run === run && run.attempt === attempt;
+    run.triesLeft -= 1;
+    Object.assign(run, { isReady: false, isOpen: false, hasPreroll: true, stoppedAt: 0, live: "", frames: 0, stillChecks: 0 });
     try {
-      const stream = await this.#camera.ready;
-      if (!stream || !isCurrent()) return;
+      this.#app.dispatch("step", { step: "secret" });
       const secret = await this.#mint();
       if (!isCurrent()) return;
-      run.connection = new SignSpeak({
+      this.#app.dispatch("step", { step: "connect" });
+      this.#timer(run, "connect", CONNECT_MS, () => this.#retry(run, "no_answer"));
+      run.connection = this.#connect({
         stream,
+        log: (detail) => this.#log({ ...detail, attempt }, "connection"),
         onEvent: (event) => {
           if (isCurrent()) this.#receive(run, event);
         },
         onClose: (reason) => {
-          if (isCurrent()) this.#app.dispatch("sessionLost", { reason });
+          if (!isCurrent()) return;
+          if (reason === "connection_lost" && !run.isReady) return this.#retry(run, reason);
+          this.#app.dispatch("sessionLost", { reason });
         }
       });
-      this.#rest(run);
       await run.connection.open(secret);
     } catch (error) {
-      if (isCurrent()) this.#app.dispatch("sessionLost", { reason: error.message });
+      if (!isCurrent()) return;
+      const isNetwork = error instanceof TypeError || error.message === "network_failed";
+      if (isNetwork) return this.#retry(run, error.message);
+      this.#app.dispatch("sessionLost", { reason: error.message });
     }
+  }
+  /** Drops this connection and opens a new one, a few times at most. */
+  #retry(run, reason) {
+    this.#log({ type: "retry", reason, attempt: run.attempt }, "connection");
+    if (!run.triesLeft) return this.#app.dispatch("sessionLost", { reason: "connect_timeout" });
+    const old = run.connection;
+    this.#clear(run);
+    run.connection = null;
+    run.attempt += 1;
+    old?.close();
+    this.#app.dispatch("reconnecting");
+    if (this.#run === run) void this.#open(run);
+  }
+  /** Sometimes a connection is ready but carries no video, so nothing is read. */
+  #watchVideo(run, connection) {
+    this.#timer(run, "video", VIDEO_CHECK_MS, async () => {
+      const frames = await connection.framesSent();
+      if (this.#run !== run || run.connection !== connection) return;
+      if (frames !== null && frames <= run.frames) {
+        run.stillChecks += 1;
+        const isMuted = !!run.stream.getVideoTracks()[0]?.muted;
+        this.#log({ type: "no_new_frames", frames, state: isMuted ? "camera_muted" : "camera_ok" }, "connection");
+        if (run.stillChecks >= MAX_STILL_CHECKS) {
+          return isMuted ? this.#app.dispatch("cameraLost", { reason: "camera_timeout" }) : this.#retry(run, "no_video");
+        }
+      } else if (frames !== null) {
+        if (!run.frames) this.#log({ type: "video_flowing", frames }, "connection");
+        Object.assign(run, { frames, stillChecks: 0, triesLeft: MAX_TRIES });
+      }
+      this.#watchVideo(run, connection);
+    });
+  }
+  #clear(run) {
+    Object.values(run.timers).forEach(clearTimeout);
+    run.timers = {};
   }
   #stop() {
     const run = this.#run;
     this.#run = null;
-    Object.values(run.timers).forEach(clearTimeout);
+    this.#clear(run);
     run.connection?.close();
   }
   #timer(run, name, ms, action) {
@@ -515,14 +635,20 @@ var Session = class {
   #receive(run, event) {
     this.#log(event);
     switch (event.type) {
+      case "session.created":
+        return this.#timer(run, "connect", ADMIT_MS, () => this.#retry(run, "not_admitted"));
       case "session.waiting":
+        clearTimeout(run.timers.connect);
         if (!run.timers.queue) {
           this.#timer(run, "queue", QUEUE_NOTICE_MS, () => this.#app.dispatch("queued"));
         }
         return;
       case "session.admitted":
         clearTimeout(run.timers.queue);
+        clearTimeout(run.timers.connect);
+        run.isReady = true;
         run.stoppedAt = performance.now();
+        this.#watchVideo(run, run.connection);
         return this.#app.dispatch("ready");
       case "error":
         if (event.error?.code === "invalid_parameter" && run.isOpen && run.hasPreroll) {
@@ -589,6 +715,12 @@ var LABELS = {
   listening: "Ready for signing",
   reading: "Reading your signing..."
 };
+var STEPS = {
+  camera: "Starting the camera...",
+  secret: "Contacting the server...",
+  connect: "Connecting to Sign-Speak..."
+};
+var SLOW_MS = 5e3;
 function remember(select, name, fallback) {
   select.value = localStorage.getItem(name) ?? fallback;
   if (!select.value) select.value = fallback;
@@ -600,7 +732,7 @@ function startStudio({ mint, onAccessProblem, explainFirst = () => void 0 }) {
     $2("message").textContent = text;
   };
   app2.subscribe(({ state, previous, event }) => {
-    record("app", { event: event.type, state: `${previous} > ${state}` });
+    record("app", { event: event.type, state: `${previous} > ${state}`, step: event.step, reason: event.reason });
   });
   for (const { id, name, note, isDisabled } of MODELS) {
     const option = new Option(`${name} (${note})`, id);
@@ -627,9 +759,26 @@ function startStudio({ mint, onAccessProblem, explainFirst = () => void 0 }) {
     toggleButton(app2, { id: "camera-button", icon: "camera", name: "Camera", press: "camera", isOn: isCameraOn }),
     toggleButton(app2, { id: "hand-button", icon: "hand", name: "Signing", press: "hand", isOn: isSigningOn })
   );
+  let slow;
+  let isNoticeShown = false;
+  const notice = (text) => {
+    isNoticeShown = true;
+    say2(text);
+  };
+  app2.subscribe(({ state, event }) => {
+    clearTimeout(slow);
+    $2("status").textContent = event.type === "step" && STEPS[event.step] || LABELS[state];
+    if (event.type === "reconnecting") notice("That took too long. Trying again...");
+    if (event.type === "ready" && isNoticeShown) {
+      isNoticeShown = false;
+      say2("");
+    }
+    if (event.step === "secret") {
+      slow = setTimeout(() => notice("The server may be waking up. This can take a minute."), SLOW_MS);
+    }
+  });
   app2.subscribe(({ state }) => {
     $2("camera").dataset.state = state;
-    $2("status").textContent = LABELS[state];
     $2("text").classList.toggle("off", !isSigningOn(state));
     document.title = `${isConnected(state) ? "Signing ON" : "Signing off"} - Handshell`;
   });
@@ -743,26 +892,36 @@ var PAGE_ERRORS = {
 var askPage = (type, data) => ask(type, data).catch((error) => {
   throw new Error(PAGE_ERRORS[error.message] ?? "Something went wrong. Try again.");
 });
+var isSending = () => $3("auto-send").checked;
+$3("auto-send").checked = localStorage.getItem("auto-send") === "yes";
+function showAutoSend() {
+  $3("send").textContent = isSending() ? "Send now" : "Add now";
+  $3("add-intro").textContent = isSending() ? "Send to chat" : "Put in chat";
+}
+$3("auto-send").onchange = () => {
+  localStorage.setItem("auto-send", isSending() ? "yes" : "no");
+  showAutoSend();
+};
+showAutoSend();
+var NOT_SENT = {
+  busy: "The assistant is still answering. Press Send in the chat when it is done.",
+  had_text: "The chat box already had text, so nothing was sent. Check it, then press Send there.",
+  not_sent: "Handshell couldn't press Send. Press it in the chat."
+};
+async function putInChat(type, name, data = {}) {
+  const { isSent, notSent } = await askPage(type, { ...data, isSending: isSending() });
+  record("chat", { type, state: isSent ? "sent" : notSent ?? "added" });
+  say(isSent ? `${name} was sent.` : NOT_SENT[notSent] ?? `${name} is in the chat box. Press Send there when you are ready.`);
+  void refresh();
+}
 startReviewBox({
   app,
   say,
-  action: "Adding to the chat",
-  async send(text) {
-    await askPage("addSigned", { text });
-    say("Added to the chat box. Press Send there when you are ready.");
-    void refresh();
-  }
+  action: () => isSending() ? "Sending" : "Adding to the chat",
+  send: (text) => putInChat("addSigned", "Your message", { text })
 });
 $3("intro").value = INTRO_LINE;
-$3("add-intro").onclick = async () => {
-  try {
-    await askPage("addIntro");
-    say("The introduction is in the chat box. Press Send there.");
-  } catch (error) {
-    say(error.message);
-  }
-  void refresh();
-};
+$3("add-intro").onclick = () => putInChat("addIntro", "The introduction").catch((error) => say(error.message));
 async function refresh() {
   const site = siteFor((await chrome.tabs.get(tabId).catch(() => null))?.url);
   if (!site) return;
@@ -772,6 +931,7 @@ async function refresh() {
   });
   const page = await ask("isIntroduced").catch(() => ({ isIntroduced: false }));
   $3("intro-card").hidden = page.isIntroduced;
+  record("chat", { site: site.name, button: page.button });
 }
 var later;
 chrome.tabs.onUpdated.addListener((id, change) => {

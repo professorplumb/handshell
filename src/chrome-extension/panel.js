@@ -1,4 +1,5 @@
 /** The panel beside the chat: everything the person sees and controls. */
+import { record } from '../common/log.js'
 import { INTRO_LINE } from '../common/prompt.js'
 import { explain } from '../common/reasons.js'
 import { startReviewBox } from '../common/review-box.js'
@@ -69,27 +70,41 @@ const askPage = (type, data) => ask(type, data).catch(error => {
   throw new Error(PAGE_ERRORS[error.message] ?? 'Something went wrong. Try again.')
 })
 
+const isSending = () => $('auto-send').checked
+$('auto-send').checked = localStorage.getItem('auto-send') === 'yes'
+function showAutoSend() {
+  $('send').textContent = isSending() ? 'Send now' : 'Add now'
+  $('add-intro').textContent = isSending() ? 'Send to chat' : 'Put in chat'
+}
+$('auto-send').onchange = () => {
+  localStorage.setItem('auto-send', isSending() ? 'yes' : 'no')
+  showAutoSend()
+}
+showAutoSend()
+
+const NOT_SENT = {
+  busy: 'The assistant is still answering. Press Send in the chat when it is done.',
+  had_text: 'The chat box already had text, so nothing was sent. Check it, then press Send there.',
+  not_sent: "Handshell couldn't press Send. Press it in the chat.",
+}
+
+/** Puts something in the chat, and sends it if the person chose that. */
+async function putInChat(type, name, data = {}) {
+  const { isSent, notSent } = await askPage(type, { ...data, isSending: isSending() })
+  record('chat', { type, state: isSent ? 'sent' : notSent ?? 'added' })
+  say(isSent ? `${name} was sent.` : NOT_SENT[notSent] ?? `${name} is in the chat box. Press Send there when you are ready.`)
+  void refresh()
+}
+
 startReviewBox({
   app,
   say,
-  action: 'Adding to the chat',
-  async send(text) {
-    await askPage('addSigned', { text })
-    say('Added to the chat box. Press Send there when you are ready.')
-    void refresh()
-  },
+  action: () => (isSending() ? 'Sending' : 'Adding to the chat'),
+  send: text => putInChat('addSigned', 'Your message', { text }),
 })
 
 $('intro').value = INTRO_LINE
-$('add-intro').onclick = async () => {
-  try {
-    await askPage('addIntro')
-    say('The introduction is in the chat box. Press Send there.')
-  } catch (error) {
-    say(error.message)
-  }
-  void refresh()
-}
+$('add-intro').onclick = () => putInChat('addIntro', 'The introduction').catch(error => say(error.message))
 
 /** Follows the tab: which site it is on, and whether this chat has the introduction. */
 async function refresh() {
@@ -99,6 +114,7 @@ async function refresh() {
   document.querySelectorAll('.agent').forEach(e => { e.textContent = site.name })
   const page = await ask('isIntroduced').catch(() => ({ isIntroduced: false }))
   $('intro-card').hidden = page.isIntroduced
+  record('chat', { site: site.name, button: page.button })
 }
 let later
 chrome.tabs.onUpdated.addListener((id, change) => {
