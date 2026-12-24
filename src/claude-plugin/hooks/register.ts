@@ -33,6 +33,7 @@ async function disconnect($: EngineInterface) {
   const old = link
   link = null
   held = []
+  $.ui.status(undefined)
   if (old) await post($, old, '/api/end', {})
 }
 
@@ -109,7 +110,6 @@ export function register(on: Parameters<Register>[0], options: Parameters<Regist
   on('command.run', { command: 'handshell' }, async ($, e) => {
     await disconnect($)
     if (e.args.trim() === 'stop') {
-      $.ui.status(undefined)
       return { text: 'Handshell is disconnected.' }
     }
     link = { server, token: newToken(), lastId: 0, isPolling: false, failures: 0 }

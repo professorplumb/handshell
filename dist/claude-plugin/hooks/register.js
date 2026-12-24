@@ -63,6 +63,7 @@ async function disconnect($) {
   const old = link;
   link = null;
   held = [];
+  $.ui.status(void 0);
   if (old) await post($, old, "/api/end", {});
 }
 async function deliver($, to, message) {
@@ -130,7 +131,6 @@ function register(on, options) {
   on("command.run", { command: "handshell" }, async ($, e) => {
     await disconnect($);
     if (e.args.trim() === "stop") {
-      $.ui.status(void 0);
       return { text: "Handshell is disconnected." };
     }
     link = { server, token: newToken(), lastId: 0, isPolling: false, failures: 0 };
