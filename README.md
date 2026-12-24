@@ -103,3 +103,7 @@ pnpm test
 ## Credits
 
 Icons are from [Lucide](https://lucide.dev) (ISC license).
+
+## License
+
+[MIT](LICENSE)

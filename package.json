@@ -2,6 +2,7 @@
   "name": "handshell",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Sign to your coding agent in ASL",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
