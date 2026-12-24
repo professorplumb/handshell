@@ -2,7 +2,6 @@
 import { Review } from './review.js'
 import { isSigningOn } from './state.js'
 
-const SLIDE_PX = 40
 const $ = id => document.getElementById(id)
 
 /**
@@ -57,29 +56,15 @@ export function startReviewBox({ app, say, action, describeOther, send }) {
     }
   }
 
-  /**
-   * A click counts only on release, so stop the clock as soon as a button is
-   * pressed. Capturing the pointer means a small slide off the button still
-   * counts. A long one doesn't, so people can change their mind.
-   */
-  function onPress(button, action) {
-    button.onpointerdown = e => {
-      button.setPointerCapture(e.pointerId)
-      review.hold()
-    }
-    button.onkeydown = e => { if (e.key === ' ') review.hold() }
-    button.onclick = e => {
-      const { left, right, top, bottom } = button.getBoundingClientRect()
-      const isNear = e.clientX > left - SLIDE_PX && e.clientX < right + SLIDE_PX
-        && e.clientY > top - SLIDE_PX && e.clientY < bottom + SLIDE_PX
-      if (!e.detail || isNear) action() // Keys and scripts have no position.
-    }
-  }
-
   $('text').onfocus = () => { if (review.phase === 'countdown') review.hold() }
   $('text').oninput = () => review.edit($('text').value)
-  onPress($('cancel'), () => { review.cancel(); say('Message canceled.') })
-  onPress($('send'), () => review.send())
+  // A click counts only on release, so stop the clock as soon as a button is pressed.
+  for (const button of [$('cancel'), $('send')]) {
+    button.onpointerdown = () => review.hold()
+    button.onkeydown = e => { if (e.key === ' ') review.hold() }
+  }
+  $('cancel').onclick = () => { review.cancel(); say('Message canceled.') }
+  $('send').onclick = () => review.send()
   $('review-setting').hidden = false
   $('seconds').value = String(review.seconds)
   $('seconds').onchange = () => {

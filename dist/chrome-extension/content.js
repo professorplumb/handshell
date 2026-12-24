@@ -5,22 +5,24 @@
     ["restaurant", "a menu in the product"]
   ];
   var OPENING = "Handshell is ready to translate ASL signing into English text.";
-  var INTRO = `${OPENING} Messages marked "[Signed in ASL" were signed, not typed. You see the software's translation, not the signing itself, so read it with these points in mind.
+  var RULES = `${OPENING} Messages marked "[Signed in ASL]" are machine translations of signing. They often read as fluent English and are still wrong, so work out the intent from the conversation and project before taking the words literally.
 
-- A fluent, natural sentence can still be wrong. "What does this project do?" arrived as "What are you doing on this project?" Words can be swapped, added or left out.
-- Requests often arrive as statements. "Start the AI test" arrived as "The AI test begins", and "Find the tech bug and fix it" as "Technical bugs are found and fixed." If a statement describes work that hasn't been done, it is probably a request to do it.
-- Who does what can be reversed. "Please explain the last change to me" arrived as "One last change, please, let me explain."
-- One believable word can be wrong. "Settings page" arrived as "editing page", and "login page" as "website's page". If a detail doesn't match anything in the project or conversation, look for the closest thing that does.
-- Small pointing words get lost. "Where this function is used" arrived as "where functions are used." Consider what was just being discussed.
-- Some signs have an everyday meaning and a software meaning. Expect the software one: ${MIX_UPS.map(([says, means]) => `"${says}" probably means ${means}`).join("; ")}.
-- Short, odd messages may be commands. "Undo that" arrived as "Let go of that."
-- Fingerspelled names often turn into common words. Match names of files, functions and people against the project or conversation.
-- Some messages include "Could also be:" with a second translation of the same signing. Either one can be right, or neither.
-- Start each reply by briefly showing how you understood the message, worked into the answer, so a mistake is easy to spot. For example: "This project has 29 files."
-- If the meaning is unclear and the difference matters, ask a short question. Before deleting, overwriting, publishing or doing anything else hard to undo, confirm what is wanted.
-- Do not comment on the person's English or signing. Mistakes come from the software.
-- Reply in clear, plain English.`;
-  var INTRO_LINE = INTRO.replace(/\s*\n+(- )?/g, " ");
+Common errors, as meant -> received:
+- Requests and questions become statements or trail off: "Start the AI test" -> "The AI test begins". "Please tell me how to say 'What's your name?' in French" -> "Please tell me, I'm French, and your name is..."
+- Roles and objects swap: "Please explain the last change to me" -> "One last change, please, let me explain". "Add a search box to the homepage" -> "Home pages are added to the search screen".
+- One word is wrong but believable: "settings page" -> "editing page". "Undo that" -> "Let go of that".
+- Words drop out: "where this function is used" -> "where functions are used".
+- Fingerspelled names become common words.
+- When the topic is software, an everyday sense replaces the technical one: ${MIX_UPS.map(([says, means]) => `"${says}" may mean ${means}`).join(", ")}.
+
+How to respond:
+- Work your interpretation into the start of the reply, so a mistake is easy to spot, such as "This project has 29 files."
+- Match unclear words and names to the closest thing in the conversation or project.
+- If two readings would lead to different answers, ask one short question. Confirm before doing anything hard to undo.
+- Do not comment on the person's English or signing. Reply in plain English.`;
+  var INTRO = `${RULES}
+- "[Signed in ASL. Could also be: ...]" adds a second translation of the same signing. Either, both or neither may be right.`;
+  var INTRO_LINE = RULES.replace(/\s*\n+(- )?/g, " ");
   var INTRO_ONLY = "For now, just say that you are ready.";
   var hasIntro = (text) => text.includes(OPENING);
   var isMarked = (text) => text.replace(INTRO_LINE, "").includes("[Signed in ASL");
@@ -103,13 +105,14 @@
     if (!isSending) return { ok: true };
     return before ? { ok: true, notSent: "had_text" } : send(input);
   }
-  function isIntroduced() {
+  function findIntro() {
     const input = findInput();
-    return hasIntro(squash(document.body.innerText)) || !!input && hasIntro(read(input));
+    const isWaiting = !!input && hasIntro(read(input));
+    return { isWaiting, isIntroduced: isWaiting || hasIntro(squash(document.body.innerText)) };
   }
-  var addIntro = (isSending) => add(() => isIntroduced() ? "" : `${INTRO_LINE} ${INTRO_ONLY}`, isSending);
-  var addSigned = (signed, isSending) => add((before) => [
-    !isIntroduced() && INTRO_LINE,
+  var addIntro = (isSending) => add(() => findIntro().isIntroduced ? "" : `${INTRO_LINE} ${INTRO_ONLY}`, isSending);
+  var addSigned = (signed, { withIntro, isSending }) => add((before) => [
+    withIntro && !findIntro().isIntroduced && INTRO_LINE,
     isMarked(before) ? signed : mark({ text: signed })
   ].filter(Boolean).join(" "), isSending);
 
@@ -149,13 +152,20 @@
     return { host, svg: button.firstElementChild };
   }
   var isClear = (color) => color === "transparent" || /[,/]\s*0\)$/.test(color);
-  function isIconButton(button) {
+  function isSquare(button) {
     const { width, height } = button.getBoundingClientRect();
-    return width >= 24 && width <= 56 && Math.abs(width - height) <= 4 && isClear(getComputedStyle(button).backgroundColor);
+    return width >= 24 && width <= 56 && Math.abs(width - height) <= 4;
   }
-  function findNeighbors(input) {
+  var isIconButton = (button) => isSquare(button) && isClear(getComputedStyle(button).backgroundColor);
+  var NEAR_PX = 80;
+  function isNear(button, input) {
+    const [a, b] = [button, input].map((e) => e.getBoundingClientRect());
+    return a.bottom > b.top - NEAR_PX && a.top < b.bottom + NEAR_PX && a.right > b.left - NEAR_PX * 2 && a.left < b.right + NEAR_PX * 3;
+  }
+  var findNeighbors = (input) => findGroup(input, isIconButton) ?? findGroup(input, isSquare) ?? { box: input, neighbors: [{ button: input, where: "above" }] };
+  function findGroup(input, isWanted) {
     for (let box = input.parentElement, i = 0; box && box !== document.body && i < 14; box = box.parentElement, i++) {
-      const buttons = [...box.querySelectorAll('button, [role="button"]')].filter(isIconButton);
+      const buttons = [...box.querySelectorAll('button, [role="button"]')].filter((button) => isWanted(button) && isNear(button, input));
       if (!buttons.length) continue;
       const { left, width } = box.getBoundingClientRect();
       const isRight = (button) => button.getBoundingClientRect().left > left + width / 2;
@@ -165,8 +175,36 @@
     }
     return null;
   }
+  var canvas = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+  function rgba(color) {
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = "transparent";
+    canvas.fillStyle = color;
+    canvas.fillRect(0, 0, 1, 1);
+    return [...canvas.getImageData(0, 0, 1, 1).data];
+  }
+  var brightness = ([r, g, b]) => (r * 299 + g * 587 + b * 114) / 1e3;
+  function backgroundOf(element) {
+    for (let e = element; e; e = e.parentElement) {
+      const color = rgba(getComputedStyle(e).backgroundColor);
+      if (color[3] > 128) return color;
+    }
+    return matchMedia("(prefers-color-scheme: dark)").matches ? [0, 0, 0, 255] : [255, 255, 255, 255];
+  }
+  function iconColor(icon, neighbor) {
+    const shape = icon.querySelector?.("path, circle, rect, use") ?? icon;
+    const { fill, stroke } = getComputedStyle(shape);
+    const behind = brightness(backgroundOf(neighbor.parentElement));
+    const isSeen = (color) => {
+      const painted = rgba(color);
+      return painted[3] > 100 && Math.abs(brightness(painted) - behind) > 60;
+    };
+    const colors = [getComputedStyle(icon).color, stroke, fill, getComputedStyle(neighbor).color];
+    return colors.find((color) => color && color !== "none" && isSeen(color)) ?? (behind > 128 ? "#333" : "#eee");
+  }
   function copyLook({ host, svg }, neighbor) {
-    const { width, height } = neighbor.getBoundingClientRect();
+    const rect = neighbor.getBoundingClientRect();
+    const { width, height } = isSquare(neighbor) ? rect : { width: 32, height: 32 };
     const icon = neighbor.querySelector("svg, mat-icon, i") ?? neighbor;
     const size = icon === neighbor ? 20 : Math.min(24, Math.max(16, icon.getBoundingClientRect().width));
     Object.assign(host.style, {
@@ -176,8 +214,8 @@
       verticalAlign: "middle",
       width: `${width}px`,
       height: `${height}px`,
-      borderRadius: getComputedStyle(neighbor).borderRadius,
-      color: getComputedStyle(icon).color
+      borderRadius: isSquare(neighbor) ? getComputedStyle(neighbor).borderRadius : "8px",
+      color: iconColor(icon, neighbor)
     });
     svg.style.width = svg.style.height = `${size}px`;
   }
@@ -218,50 +256,85 @@
     const [side, room] = where === "before" ? ["paddingRight", text.right - ours.left] : ["paddingLeft", ours.right - text.left];
     if (parseFloat(getComputedStyle(input)[side]) < room) input.style[side] = `${room + GAP_PX}px`;
   }
-  var placement = "not placed";
+  function floatOverPage({ host }, { neighbors: [{ button, where }] }) {
+    if (host.parentElement !== document.body) document.body.append(host);
+    const beside = button.getBoundingClientRect();
+    const { width, height } = host.getBoundingClientRect();
+    const left = { before: beside.left - width - GAP_PX, after: beside.right + GAP_PX, above: beside.right - width }[where];
+    const top = where === "above" ? beside.top - height - GAP_PX * 3 : beside.top;
+    Object.assign(host.style, { position: "fixed", zIndex: "10", left: `${left}px`, top: `${top}px` });
+  }
+  var centerOf = (element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return document.elementFromPoint(left + width / 2, top + height / 2);
+  };
+  var isOnTop = (element) => {
+    const top = centerOf(element);
+    return !!top && (element === top || element.contains(top));
+  };
+  var canBeSeen = (host, neighbor) => isOnTop(host) || !isOnTop(neighbor);
+  var LAYERS = [float, floatOverPage];
+  var describe2 = () => "not placed";
+  var describePlacement = () => describe2();
   function keepOpenButton(onPress) {
     const made = create(onPress);
+    const { host } = made;
+    let found = null;
     let neighbor = null;
-    let floating = null;
+    let layer = null;
     let timer = null;
     let retryAt = 0;
     let isStopped = false;
+    describe2 = () => {
+      if (!neighbor || !host.isConnected) return "not placed";
+      const { left, top, width, height } = host.getBoundingClientRect();
+      const over = isOnTop(host) ? "visible" : `covered by ${centerOf(host)?.tagName ?? "nothing"}`;
+      return `${layer?.name ?? "inLine"} ${[left, top, width, height].map(Math.round)} ${over} color ${host.style.color} on ${backgroundOf(neighbor.parentElement).slice(0, 3)}`;
+    };
     const stop = () => {
       isStopped = true;
       observer.disconnect();
       themeObserver.disconnect();
-      made.host.remove();
+      clearInterval(follower);
+      host.remove();
     };
+    function settle(input) {
+      host.remove();
+      layer = null;
+      found = findNeighbors(input);
+      const isBoxOnly = found.box === input;
+      neighbor = isBoxOnly ? null : place(made, found, input);
+      if (neighbor && canBeSeen(host, neighbor)) return;
+      neighbor = found.neighbors[0].button;
+      for (layer of isBoxOnly ? [floatOverPage] : LAYERS) {
+        host.remove();
+        copyLook(made, neighbor);
+        layer(made, found, input);
+        if (canBeSeen(host, neighbor)) return;
+      }
+    }
     const check = () => {
       timer = null;
       if (isStopped) return;
       if (!chrome.runtime?.id) return stop();
-      for (const other of document.querySelectorAll(TAG)) if (other !== made.host) other.remove();
+      for (const other of document.querySelectorAll(TAG)) if (other !== host) other.remove();
       const input = findInput();
-      const { width } = made.host.getBoundingClientRect();
-      const isInPlace = made.host.isConnected && width && input && neighbor?.isConnected && neighbor.getClientRects().length && !overlaps(made.host.getBoundingClientRect(), neighbor.getBoundingClientRect());
+      const isInPlace = input && host.isConnected && neighbor?.isConnected && neighbor.getClientRects().length && host.getClientRects().length && isNear(neighbor, input);
       if (isInPlace) {
         copyLook(made, neighbor);
-        if (floating) float(made, floating, input);
-      } else if (input && Date.now() >= retryAt) {
-        made.host.remove();
-        const found = findNeighbors(input);
-        floating = null;
-        neighbor = found && place(made, found, input);
-        if (found && !neighbor) {
-          floating = found;
-          neighbor = found.neighbors[0].button;
-          copyLook(made, neighbor);
-          float(made, found, input);
-        }
-        placement = !found ? "no neighbor" : floating ? "floating" : "in line";
-        if (!neighbor) {
-          retryAt = Date.now() + RETRY_MS;
-          setTimeout(schedule, RETRY_MS);
-        }
-      }
+        layer?.(made, found, input);
+        if (overlaps(host.getBoundingClientRect(), neighbor.getBoundingClientRect()) || !canBeSeen(host, neighbor)) retry(input);
+      } else if (input) retry(input);
+      else host.remove();
       observer.takeRecords();
     };
+    function retry(input) {
+      if (Date.now() < retryAt) return;
+      settle(input);
+      if (neighbor && canBeSeen(host, neighbor)) return;
+      retryAt = Date.now() + RETRY_MS;
+      setTimeout(schedule, RETRY_MS);
+    }
     const schedule = () => {
       timer ??= setTimeout(check, CHECK_MS);
     };
@@ -269,15 +342,18 @@
     observer.observe(document.documentElement, { childList: true, subtree: true });
     const themeObserver = new MutationObserver(schedule);
     themeObserver.observe(document.documentElement, { attributes: true });
+    const follower = setInterval(() => {
+      if (layer === floatOverPage && !document.hidden) check();
+    }, 500);
     schedule();
     return stop;
   }
 
   // src/chrome-extension/content.js
   var REQUESTS = {
-    addSigned: ({ text, isSending }) => addSigned(text, isSending),
+    addSigned: ({ text, ...options }) => addSigned(text, options),
     addIntro: ({ isSending }) => addIntro(isSending),
-    isIntroduced: async () => ({ ok: true, isIntroduced: isIntroduced(), button: placement })
+    look: async () => ({ ...findIntro(), button: describePlacement() })
   };
   globalThis.stopHandshell?.();
   function answer(message, sender, reply) {

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { build } from '../scripts/build.js'
+import { Introduced } from '../src/chrome-extension/introduced.js'
 import { SITES, siteFor } from '../src/chrome-extension/sites.js'
 import { INTRO_LINE, hasIntro, isMarked, mark } from '../src/common/prompt.js'
 
@@ -31,6 +32,28 @@ test('the introduction does not count as a signed message', () => {
   assert.ok(!INTRO_LINE.includes('\n'))
   assert.ok(hasIntro(INTRO_LINE) && !isMarked(INTRO_LINE))
   assert.ok(isMarked(`${INTRO_LINE} ${mark({ text: 'Fix it.' })}`))
+})
+
+test('chats that were introduced, or closed, stay that way', () => {
+  const store = new Map()
+  const storage = { getItem: name => store.get(name) ?? null, setItem: (name, value) => store.set(name, value) }
+  const [a, b] = ['https://gemini.google.com/app/0123456789abcdef', 'https://gemini.google.com/app/fedcba9876543210']
+  const chats = new Introduced(storage)
+  chats.follow(a)
+  assert.ok(!chats.has())
+  chats.add()
+  chats.follow(b)
+  assert.ok(!chats.has())
+  // A new chat keeps its answer once it gets an address. The next new chat starts over.
+  chats.follow('https://claude.ai/new')
+  chats.add()
+  chats.follow('https://claude.ai/chat/0b0e8f8a-1111-4222-8333-444455556666')
+  assert.ok(chats.has())
+  chats.follow('https://claude.ai/new')
+  assert.ok(!chats.has())
+  const later = new Introduced(storage)
+  later.follow(a)
+  assert.ok(later.has())
 })
 
 test('the extension runs only on supported chat sites', async () => {

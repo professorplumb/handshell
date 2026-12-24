@@ -42,7 +42,7 @@ Sign to Claude, ChatGPT or Gemini in Chrome, on claude.ai, chatgpt.com and gemin
 
 1. Open a chat, and click the hand symbol in the chat box. If you don't see it, use the Handshell icon in Chrome's toolbar, which may be in the puzzle-piece menu.
 2. Enter an invite code (testers) or your own Sign-Speak API key (judges). Your key is not stored. It goes only to Sign-Speak, and is forgotten when you close Chrome.
-3. Press **Put in chat**, then send the introduction. It tells the assistant what to expect. Do this once in each chat. If you skip it, it is added to your first signed message.
+3. Press **Put in chat**, then send the introduction. It tells the assistant what to expect. Do this once in each chat. If you skip it, it is added to your first signed message, unless you close the card.
 4. Press the hand button, wait for "Ready for signing", then sign. The first time, allow the camera in the tab that opens.
 5. After a short countdown, your message goes into the chat box. Press Send there, or sign more to add to it.
 
@@ -61,6 +61,7 @@ How the parts divide the work:
 | `chat-box.js` | Finds the chat box and types into it |
 | `open-button.js` | Adds the hand symbol, copying the look of the page's own buttons |
 | `permission.*` | Asks for the camera once, in a tab, because a side panel can't |
+| `introduced.js` | Remembers which chats already have the introduction |
 | `sites.js` | Supported sites, and how to find each chat box |
 
 ## Develop

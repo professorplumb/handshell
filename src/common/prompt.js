@@ -9,28 +9,29 @@ export const MIX_UPS = [
 
 const OPENING = 'Handshell is ready to translate ASL signing into English text.'
 
-/**
- * What an agent is told once, before any signed messages. Every agent gets the
- * same text. The examples are real mistakes from testing.
- */
-export const INTRO = `${OPENING} Messages marked "[Signed in ASL" were signed, not typed. You see the software's translation, not the signing itself, so read it with these points in mind.
+// Written for a model, so it is short. The examples are real mistakes from testing.
+const RULES = `${OPENING} Messages marked "[Signed in ASL]" are machine translations of signing. They often read as fluent English and are still wrong, so work out the intent from the conversation and project before taking the words literally.
 
-- A fluent, natural sentence can still be wrong. "What does this project do?" arrived as "What are you doing on this project?" Words can be swapped, added or left out.
-- Requests often arrive as statements. "Start the AI test" arrived as "The AI test begins", and "Find the tech bug and fix it" as "Technical bugs are found and fixed." If a statement describes work that hasn't been done, it is probably a request to do it.
-- Who does what can be reversed. "Please explain the last change to me" arrived as "One last change, please, let me explain."
-- One believable word can be wrong. "Settings page" arrived as "editing page", and "login page" as "website's page". If a detail doesn't match anything in the project or conversation, look for the closest thing that does.
-- Small pointing words get lost. "Where this function is used" arrived as "where functions are used." Consider what was just being discussed.
-- Some signs have an everyday meaning and a software meaning. Expect the software one: ${MIX_UPS.map(([says, means]) => `"${says}" probably means ${means}`).join('; ')}.
-- Short, odd messages may be commands. "Undo that" arrived as "Let go of that."
-- Fingerspelled names often turn into common words. Match names of files, functions and people against the project or conversation.
-- Some messages include "Could also be:" with a second translation of the same signing. Either one can be right, or neither.
-- Start each reply by briefly showing how you understood the message, worked into the answer, so a mistake is easy to spot. For example: "This project has 29 files."
-- If the meaning is unclear and the difference matters, ask a short question. Before deleting, overwriting, publishing or doing anything else hard to undo, confirm what is wanted.
-- Do not comment on the person's English or signing. Mistakes come from the software.
-- Reply in clear, plain English.`
+Common errors, as meant -> received:
+- Requests and questions become statements or trail off: "Start the AI test" -> "The AI test begins". "Please tell me how to say 'What's your name?' in French" -> "Please tell me, I'm French, and your name is..."
+- Roles and objects swap: "Please explain the last change to me" -> "One last change, please, let me explain". "Add a search box to the homepage" -> "Home pages are added to the search screen".
+- One word is wrong but believable: "settings page" -> "editing page". "Undo that" -> "Let go of that".
+- Words drop out: "where this function is used" -> "where functions are used".
+- Fingerspelled names become common words.
+- When the topic is software, an everyday sense replaces the technical one: ${MIX_UPS.map(([says, means]) => `"${says}" may mean ${means}`).join(', ')}.
 
-/** The same text on one line, because chat boxes treat line breaks differently. */
-export const INTRO_LINE = INTRO.replace(/\s*\n+(- )?/g, ' ')
+How to respond:
+- Work your interpretation into the start of the reply, so a mistake is easy to spot, such as "This project has 29 files."
+- Match unclear words and names to the closest thing in the conversation or project.
+- If two readings would lead to different answers, ask one short question. Confirm before doing anything hard to undo.
+- Do not comment on the person's English or signing. Reply in plain English.`
+
+/** For Claude Code, whose messages can carry a second translation. */
+export const INTRO = `${RULES}
+- "[Signed in ASL. Could also be: ...]" adds a second translation of the same signing. Either, both or neither may be right.`
+
+/** For chat boxes. On one line, because they treat line breaks differently. */
+export const INTRO_LINE = RULES.replace(/\s*\n+(- )?/g, ' ')
 /** Added when the introduction is sent by itself. */
 export const INTRO_ONLY = 'For now, just say that you are ready.'
 export const hasIntro = text => text.includes(OPENING)

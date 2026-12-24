@@ -83,16 +83,17 @@ async function add(compose, isSending) {
   return before ? { ok: true, notSent: 'had_text' } : send(input)
 }
 
-/** Is the introduction in this chat, or waiting in its chat box? */
-export function isIntroduced() {
+/** Is the introduction in this chat? `isWaiting` means it is in the box, unsent. */
+export function findIntro() {
   const input = findInput()
-  return hasIntro(squash(document.body.innerText)) || (!!input && hasIntro(read(input)))
+  const isWaiting = !!input && hasIntro(read(input))
+  return { isWaiting, isIntroduced: isWaiting || hasIntro(squash(document.body.innerText)) }
 }
 
-export const addIntro = isSending => add(() => (isIntroduced() ? '' : `${INTRO_LINE} ${INTRO_ONLY}`), isSending)
+export const addIntro = isSending => add(() => (findIntro().isIntroduced ? '' : `${INTRO_LINE} ${INTRO_ONLY}`), isSending)
 
 /** One mark covers everything signed into the same message. */
-export const addSigned = (signed, isSending) => add(before => [
-  !isIntroduced() && INTRO_LINE,
+export const addSigned = (signed, { withIntro, isSending }) => add(before => [
+  withIntro && !findIntro().isIntroduced && INTRO_LINE,
   isMarked(before) ? signed : mark({ text: signed }),
 ].filter(Boolean).join(' '), isSending)

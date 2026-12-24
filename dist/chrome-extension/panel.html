@@ -37,11 +37,12 @@
 
     <section id="studio" hidden>
       <section id="intro-card" class="card" hidden>
+        <button id="close-intro" class="close" aria-label="Close" title="Close">×</button>
         <h2>Start here</h2>
         <p>Send this once in each chat, so <span class="agent"></span> knows what to expect.</p>
         <textarea id="intro" rows="4" readonly aria-label="Introduction"></textarea>
         <div class="row"><button id="add-intro" class="primary">Put in chat</button></div>
-        <p class="note">If you skip this, it is added to your first signed message.</p>
+        <p class="note">This will be added to your first message unless you close it.</p>
       </section>
 
       <div class="camera" id="camera">

@@ -5,6 +5,7 @@ import { explain } from '../common/reasons.js'
 import { startReviewBox } from '../common/review-box.js'
 import { isCameraOn, isSigningOn } from '../common/state.js'
 import { startSetup, startStudio } from '../common/studio.js'
+import { Introduced, chatId } from './introduced.js'
 import { siteFor } from './sites.js'
 
 const $ = id => document.getElementById(id)
@@ -70,6 +71,9 @@ const askPage = (type, data) => ask(type, data).catch(error => {
   throw new Error(PAGE_ERRORS[error.message] ?? 'Something went wrong. Try again.')
 })
 
+const introduced = new Introduced()
+let lastButton
+
 const isSending = () => $('auto-send').checked
 $('auto-send').checked = localStorage.getItem('auto-send') === 'yes'
 function showAutoSend() {
@@ -90,7 +94,8 @@ const NOT_SENT = {
 
 /** Puts something in the chat, and sends it if the person chose that. */
 async function putInChat(type, name, data = {}) {
-  const { isSent, notSent } = await askPage(type, { ...data, isSending: isSending() })
+  await refresh() // The tab may have moved to another chat.
+  const { isSent, notSent } = await askPage(type, { ...data, withIntro: !introduced.has(), isSending: isSending() })
   record('chat', { type, state: isSent ? 'sent' : notSent ?? 'added' })
   say(isSent ? `${name} was sent.` : NOT_SENT[notSent] ?? `${name} is in the chat box. Press Send there when you are ready.`)
   void refresh()
@@ -104,17 +109,26 @@ startReviewBox({
 })
 
 $('intro').value = INTRO_LINE
+$('close-intro').onclick = () => {
+  introduced.add()
+  $('intro-card').hidden = true
+}
 $('add-intro').onclick = () => putInChat('addIntro', 'The introduction').catch(error => say(error.message))
 
-/** Follows the tab: which site it is on, and whether this chat has the introduction. */
+/** Follows the tab: which site it is on, and whether this chat needs the introduction. */
 async function refresh() {
-  const site = siteFor((await chrome.tabs.get(tabId).catch(() => null))?.url)
+  const url = (await chrome.tabs.get(tabId).catch(() => null))?.url
+  const site = siteFor(url)
   if (!site) return
+  introduced.follow(url)
   $('site').textContent = `Sending to: ${site.name}`
   document.querySelectorAll('.agent').forEach(e => { e.textContent = site.name })
-  const page = await ask('isIntroduced').catch(() => ({ isIntroduced: false }))
-  $('intro-card').hidden = page.isIntroduced
-  record('chat', { site: site.name, button: page.button })
+  const page = await ask('look').catch(() => ({}))
+  // In the box doesn't count for good: the person may still delete it.
+  if (page.isIntroduced && (!page.isWaiting || !chatId(url))) introduced.add()
+  $('intro-card').hidden = !!page.isIntroduced || introduced.has()
+  if (page.button !== lastButton) record('chat', { site: site.name, button: page.button })
+  lastButton = page.button
 }
 let later
 chrome.tabs.onUpdated.addListener((id, change) => {

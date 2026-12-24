@@ -2,13 +2,13 @@
  * Runs inside a chat page. It types into the chat box and adds the button that
  * opens the panel. It never sees the camera, codes or keys.
  */
-import { addIntro, addSigned, isIntroduced } from './chat-box.js'
-import { keepOpenButton, placement } from './open-button.js'
+import { addIntro, addSigned, findIntro } from './chat-box.js'
+import { describePlacement, keepOpenButton } from './open-button.js'
 
 const REQUESTS = {
-  addSigned: ({ text, isSending }) => addSigned(text, isSending),
+  addSigned: ({ text, ...options }) => addSigned(text, options),
   addIntro: ({ isSending }) => addIntro(isSending),
-  isIntroduced: async () => ({ ok: true, isIntroduced: isIntroduced(), button: placement }),
+  look: async () => ({ ...findIntro(), button: describePlacement() }),
 }
 
 // Chrome can run this twice in a page that is open during an install. The newest

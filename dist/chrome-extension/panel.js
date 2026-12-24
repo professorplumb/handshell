@@ -37,22 +37,24 @@ var MIX_UPS = [
   ["restaurant", "a menu in the product"]
 ];
 var OPENING = "Handshell is ready to translate ASL signing into English text.";
-var INTRO = `${OPENING} Messages marked "[Signed in ASL" were signed, not typed. You see the software's translation, not the signing itself, so read it with these points in mind.
+var RULES = `${OPENING} Messages marked "[Signed in ASL]" are machine translations of signing. They often read as fluent English and are still wrong, so work out the intent from the conversation and project before taking the words literally.
 
-- A fluent, natural sentence can still be wrong. "What does this project do?" arrived as "What are you doing on this project?" Words can be swapped, added or left out.
-- Requests often arrive as statements. "Start the AI test" arrived as "The AI test begins", and "Find the tech bug and fix it" as "Technical bugs are found and fixed." If a statement describes work that hasn't been done, it is probably a request to do it.
-- Who does what can be reversed. "Please explain the last change to me" arrived as "One last change, please, let me explain."
-- One believable word can be wrong. "Settings page" arrived as "editing page", and "login page" as "website's page". If a detail doesn't match anything in the project or conversation, look for the closest thing that does.
-- Small pointing words get lost. "Where this function is used" arrived as "where functions are used." Consider what was just being discussed.
-- Some signs have an everyday meaning and a software meaning. Expect the software one: ${MIX_UPS.map(([says, means]) => `"${says}" probably means ${means}`).join("; ")}.
-- Short, odd messages may be commands. "Undo that" arrived as "Let go of that."
-- Fingerspelled names often turn into common words. Match names of files, functions and people against the project or conversation.
-- Some messages include "Could also be:" with a second translation of the same signing. Either one can be right, or neither.
-- Start each reply by briefly showing how you understood the message, worked into the answer, so a mistake is easy to spot. For example: "This project has 29 files."
-- If the meaning is unclear and the difference matters, ask a short question. Before deleting, overwriting, publishing or doing anything else hard to undo, confirm what is wanted.
-- Do not comment on the person's English or signing. Mistakes come from the software.
-- Reply in clear, plain English.`;
-var INTRO_LINE = INTRO.replace(/\s*\n+(- )?/g, " ");
+Common errors, as meant -> received:
+- Requests and questions become statements or trail off: "Start the AI test" -> "The AI test begins". "Please tell me how to say 'What's your name?' in French" -> "Please tell me, I'm French, and your name is..."
+- Roles and objects swap: "Please explain the last change to me" -> "One last change, please, let me explain". "Add a search box to the homepage" -> "Home pages are added to the search screen".
+- One word is wrong but believable: "settings page" -> "editing page". "Undo that" -> "Let go of that".
+- Words drop out: "where this function is used" -> "where functions are used".
+- Fingerspelled names become common words.
+- When the topic is software, an everyday sense replaces the technical one: ${MIX_UPS.map(([says, means]) => `"${says}" may mean ${means}`).join(", ")}.
+
+How to respond:
+- Work your interpretation into the start of the reply, so a mistake is easy to spot, such as "This project has 29 files."
+- Match unclear words and names to the closest thing in the conversation or project.
+- If two readings would lead to different answers, ask one short question. Confirm before doing anything hard to undo.
+- Do not comment on the person's English or signing. Reply in plain English.`;
+var INTRO = `${RULES}
+- "[Signed in ASL. Could also be: ...]" adds a second translation of the same signing. Either, both or neither may be right.`;
+var INTRO_LINE = RULES.replace(/\s*\n+(- )?/g, " ");
 
 // src/common/reasons.js
 var BUSY = "Sign-Speak is busy. Try again in a few minutes.";
@@ -223,7 +225,6 @@ var App = class {
 };
 
 // src/common/review-box.js
-var SLIDE_PX = 40;
 var $ = (id) => document.getElementById(id);
 function startReviewBox({ app: app2, say: say2, action, describeOther, send }) {
   const review = new Review({
@@ -264,29 +265,21 @@ function startReviewBox({ app: app2, say: say2, action, describeOther, send }) {
       say2(error.message);
     }
   }
-  function onPress(button, action2) {
-    button.onpointerdown = (e) => {
-      button.setPointerCapture(e.pointerId);
-      review.hold();
-    };
-    button.onkeydown = (e) => {
-      if (e.key === " ") review.hold();
-    };
-    button.onclick = (e) => {
-      const { left, right, top, bottom } = button.getBoundingClientRect();
-      const isNear = e.clientX > left - SLIDE_PX && e.clientX < right + SLIDE_PX && e.clientY > top - SLIDE_PX && e.clientY < bottom + SLIDE_PX;
-      if (!e.detail || isNear) action2();
-    };
-  }
   $("text").onfocus = () => {
     if (review.phase === "countdown") review.hold();
   };
   $("text").oninput = () => review.edit($("text").value);
-  onPress($("cancel"), () => {
+  for (const button of [$("cancel"), $("send")]) {
+    button.onpointerdown = () => review.hold();
+    button.onkeydown = (e) => {
+      if (e.key === " ") review.hold();
+    };
+  }
+  $("cancel").onclick = () => {
     review.cancel();
     say2("Message canceled.");
-  });
-  onPress($("send"), () => review.send());
+  };
+  $("send").onclick = () => review.send();
   $("review-setting").hidden = false;
   $("seconds").value = String(review.seconds);
   $("seconds").onchange = () => {
@@ -832,6 +825,45 @@ function startSetup({ useInvite, useKey, forget, turnOff: turnOff2 }) {
   return { show, reset };
 }
 
+// src/chrome-extension/introduced.js
+var NAME = "introduced";
+var MAX_CHATS = 300;
+function chatId(url) {
+  const { origin, pathname } = new URL(url);
+  return /\/[0-9a-f-]{12,}\/?$/i.test(pathname) ? origin + pathname.replace(/\/$/, "") : null;
+}
+var Introduced = class {
+  #storage;
+  #chats;
+  #last = null;
+  #isNewChatDone = false;
+  constructor(storage = localStorage) {
+    this.#storage = storage;
+    this.#chats = new Set(JSON.parse(storage.getItem(NAME) ?? "[]"));
+  }
+  /** Call when the tab's address may have changed. */
+  follow(url) {
+    if (url === this.#last) return;
+    const isFromNewChat = this.#last && !chatId(this.#last);
+    this.#last = url;
+    if (isFromNewChat && this.#isNewChatDone && chatId(url)) this.add();
+    this.#isNewChatDone = false;
+  }
+  has() {
+    return chatId(this.#last) ? this.#chats.has(chatId(this.#last)) : this.#isNewChatDone;
+  }
+  add() {
+    const id = chatId(this.#last);
+    if (!id) {
+      this.#isNewChatDone = true;
+      return;
+    }
+    this.#chats.delete(id);
+    this.#chats.add(id);
+    this.#storage.setItem(NAME, JSON.stringify([...this.#chats].slice(-MAX_CHATS)));
+  }
+};
+
 // src/chrome-extension/sites.js
 var ANY_TEXTBOX = '[contenteditable="true"][role="textbox"]';
 var SITES = [
@@ -892,6 +924,8 @@ var PAGE_ERRORS = {
 var askPage = (type, data) => ask(type, data).catch((error) => {
   throw new Error(PAGE_ERRORS[error.message] ?? "Something went wrong. Try again.");
 });
+var introduced = new Introduced();
+var lastButton;
 var isSending = () => $3("auto-send").checked;
 $3("auto-send").checked = localStorage.getItem("auto-send") === "yes";
 function showAutoSend() {
@@ -909,7 +943,8 @@ var NOT_SENT = {
   not_sent: "Handshell couldn't press Send. Press it in the chat."
 };
 async function putInChat(type, name, data = {}) {
-  const { isSent, notSent } = await askPage(type, { ...data, isSending: isSending() });
+  await refresh();
+  const { isSent, notSent } = await askPage(type, { ...data, withIntro: !introduced.has(), isSending: isSending() });
   record("chat", { type, state: isSent ? "sent" : notSent ?? "added" });
   say(isSent ? `${name} was sent.` : NOT_SENT[notSent] ?? `${name} is in the chat box. Press Send there when you are ready.`);
   void refresh();
@@ -921,17 +956,25 @@ startReviewBox({
   send: (text) => putInChat("addSigned", "Your message", { text })
 });
 $3("intro").value = INTRO_LINE;
+$3("close-intro").onclick = () => {
+  introduced.add();
+  $3("intro-card").hidden = true;
+};
 $3("add-intro").onclick = () => putInChat("addIntro", "The introduction").catch((error) => say(error.message));
 async function refresh() {
-  const site = siteFor((await chrome.tabs.get(tabId).catch(() => null))?.url);
+  const url = (await chrome.tabs.get(tabId).catch(() => null))?.url;
+  const site = siteFor(url);
   if (!site) return;
+  introduced.follow(url);
   $3("site").textContent = `Sending to: ${site.name}`;
   document.querySelectorAll(".agent").forEach((e) => {
     e.textContent = site.name;
   });
-  const page = await ask("isIntroduced").catch(() => ({ isIntroduced: false }));
-  $3("intro-card").hidden = page.isIntroduced;
-  record("chat", { site: site.name, button: page.button });
+  const page = await ask("look").catch(() => ({}));
+  if (page.isIntroduced && (!page.isWaiting || !chatId(url))) introduced.add();
+  $3("intro-card").hidden = !!page.isIntroduced || introduced.has();
+  if (page.button !== lastButton) record("chat", { site: site.name, button: page.button });
+  lastButton = page.button;
 }
 var later;
 chrome.tabs.onUpdated.addListener((id, change) => {

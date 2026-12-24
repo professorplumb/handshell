@@ -61,7 +61,7 @@ async function askPage({ tabId, ...message }) {
 const REQUESTS = {
   addSigned: askPage,
   addIntro: askPage,
-  isIntroduced: askPage,
+  look: askPage,
   hasAccess: async () => ({ hasAccess: await hasAccess() }),
   useInvite: ({ value }) => useInvite(value),
   useKey: ({ value }) => useKey(value),
