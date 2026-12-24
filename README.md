@@ -115,10 +115,33 @@ codex plugin add handshell@handshell
 
 In **Settings** you can change the countdown, the pause that ends a phrase, the IRIS model, and your code or key.
 
+### Getting better translations
+
+- **Be easy to see.** Keep your hands, face and upper body in view, in good light.
+- **Read before it sends.** A translation can be fluent English and still be wrong: "settings page" once became "editing page".
+- **Requests may turn into statements.** "Start the AI test" became "The AI test begins." Agents are told to expect this, so it's often fine to send.
+- **Some signs have an everyday and a software meaning.** A software "bug" may come out as an insect, and a "menu" as a restaurant's.
+- **Spelled-out names are the least reliable.** They can turn into common words. Type them in, or describe the thing instead: "the settings file".
+- **If it's wrong, sign it again** or phrase it another way. A second try often works.
+
+### How agents make sense of imperfect translations
+
+Before your first message, Handshell gives the agent a short introduction, or "pre-prompt". It explains that messages marked `[Signed in ASL]` are machine translations, lists common mistakes like those above, and asks the agent to:
+
+- work out what you meant from the conversation or project, not just the literal words
+- show how it understood you at the start of its reply, so a mistake is easy to spot
+- ask when two meanings would lead to different answers, and confirm before doing anything hard to undo
+
+So a message doesn't have to be perfect to work. If the agent still misunderstands, just correct it.
+
+The plugins send the introduction when you start Handshell. In the Chrome extension, it's the message you add with **Put in chat**. If you skip that, it's added to your first signed message, unless you close the card. The full text is in [`src/common/prompt.js`](src/common/prompt.js).
+
+With the plugins, if the live translation differed from the final one, the agent gets both.
+
 ## If something goes wrong
 
 - **The first try is slow:** with an invite code or a plugin, our server may need about a minute to wake up.
-- **The translation is wrong:** cancel and sign it again, or fix the text. Spelled-out names often turn into common words.
+- **The translation is wrong:** cancel and sign it again, or fix the text. See [Getting better translations](#getting-better-translations).
 - **Phrases get cut off:** choose a longer pause in Settings.
 - **Anything else:** before you close Handshell, open Settings and click **Download test log**. Send us the file and say what happened. It includes your translated messages, but no video, codes or keys.
 
