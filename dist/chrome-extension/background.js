@@ -22,14 +22,14 @@ var mintBody = (model = DEFAULT_MODEL) => ({
 // src/common/mint.js
 var KEY_TIMEOUT_MS = 8e3;
 var INVITE_TIMEOUT_MS = 18e3;
-async function post(url, headers, body, timeout) {
+async function post(url, headers, body, timeout, silence) {
   const response = await fetch(url, {
     method: "POST",
     headers,
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeout)
   }).catch(() => {
-    throw new Error("network_failed");
+    throw new Error(globalThis.navigator?.onLine === false ? "network_failed" : silence);
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error?.code ?? data.error ?? "server_error");
@@ -37,9 +37,9 @@ async function post(url, headers, body, timeout) {
 }
 async function mintWithKey(key, model) {
   if (!/^[\x21-\x7e]+$/.test(key)) throw new Error("invalid_api_key");
-  return post(`${API}/realtime/client_secrets`, { ...MINT_HEADERS, Authorization: `Bearer ${key}` }, mintBody(model), KEY_TIMEOUT_MS);
+  return post(`${API}/realtime/client_secrets`, { ...MINT_HEADERS, Authorization: `Bearer ${key}` }, mintBody(model), KEY_TIMEOUT_MS, "sign_speak_timeout");
 }
-var mintWithInvite = (server, invite, model) => post(`${server}/api/secret`, { "Content-Type": "application/json" }, { invite, model }, INVITE_TIMEOUT_MS);
+var mintWithInvite = (server, invite, model) => post(`${server}/api/secret`, { "Content-Type": "application/json" }, { invite, model }, INVITE_TIMEOUT_MS, "network_failed");
 var isTemporary = (error) => ["network_failed", "sign_speak_timeout"].includes(error.message);
 async function check(mint2) {
   try {
