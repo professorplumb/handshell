@@ -1,4 +1,5 @@
 import { isSigningOn } from './state.js'
+import { isTemporary } from './mint.js'
 import { FPS } from './session-config.js'
 import { SignSpeak } from './signspeak.js'
 
@@ -83,8 +84,7 @@ export class Session {
     } catch (error) {
       if (!isCurrent()) return
       // A network failure is worth another try. A refusal isn't.
-      const isNetwork = error instanceof TypeError || error.message === 'network_failed'
-      if (isNetwork) return this.#retry(run, error.message)
+      if (error instanceof TypeError || isTemporary(error)) return this.#retry(run, error.message)
       this.#app.dispatch('sessionLost', { reason: error.message })
     }
   }

@@ -134,10 +134,23 @@ export function startSetup({ useInvite, useKey, forget, turnOff }) {
     $(form).onsubmit = async e => {
       e.preventDefault()
       const value = $(input).value.trim()
-      $(input).value = ''
       if (!value) return
-      await use(value)
-      show(true)
+      const buttons = $('setup').querySelectorAll('button')
+      const slow = setTimeout(() => show(false, 'Still checking. The server may be waking up, which can take a minute.'), SLOW_MS)
+      show(false, 'Checking...')
+      for (const button of buttons) button.disabled = true
+      try {
+        await use(value)
+        $(input).value = ''
+        show(true)
+      } catch (error) {
+        // What they typed stays, so a small mistake is easy to fix.
+        show(false, explain(error.message, 'Try again.'))
+        $(input).focus()
+      } finally {
+        clearTimeout(slow)
+        for (const button of buttons) button.disabled = false
+      }
     }
   }
   onSubmit('invite-form', 'invite', useInvite)

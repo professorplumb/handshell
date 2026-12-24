@@ -77,7 +77,7 @@ function tokenOf(req) {
 }
 
 export function createApp({
-  apiKey = '', inviteCode = '', relay = new Relay(), fetchImpl = fetch, mintsPerHour = 120,
+  apiKey = '', inviteCode = '', relay = new Relay(), fetchImpl = fetch, mintsPerHour = 120, signSpeakTimeoutMs = 7000,
 } = {}) {
   const mintLimit = limiter(mintsPerHour, 60 * 60_000)
 
@@ -93,12 +93,14 @@ export function createApp({
       throw new HttpError(403, 'invalid_invite')
     }
     if (!isUsableModel(model)) throw new HttpError(400, 'invalid_model')
-    const response = await fetchImpl(`${API}/realtime/client_secrets`, {
+    const ask = () => fetchImpl(`${API}/realtime/client_secrets`, {
       method: 'POST',
       headers: { ...MINT_HEADERS, Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify(mintBody(model)),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(signSpeakTimeoutMs),
     })
+    // Now and then Sign-Speak never answers. The next request usually works.
+    const response = await ask().catch(ask).catch(() => { throw new HttpError(504, 'sign_speak_timeout') })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) {
       const code = data.error?.code ?? 'sign_speak_error'

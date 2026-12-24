@@ -1,4 +1,4 @@
-import { mintWithInvite, mintWithKey } from '../common/mint.js'
+import { check, mintWithInvite, mintWithKey } from '../common/mint.js'
 
 // Private values arrive in the fragment, which is never sent to a server.
 const hash = new URLSearchParams(location.hash.slice(1))
@@ -14,8 +14,15 @@ let key = ''
 
 export const access = {
   has: () => !!(key || localStorage.getItem('invite')),
-  useInvite: code => localStorage.setItem('invite', code),
-  useKey: value => { key = value },
+  // Both are checked first, and kept only if they work.
+  async useInvite(code) {
+    await check(() => mintWithInvite('', code))
+    localStorage.setItem('invite', code)
+  },
+  async useKey(value) {
+    await check(() => mintWithKey(value))
+    key = value
+  },
   forget() {
     key = ''
     localStorage.removeItem('invite')

@@ -86,6 +86,24 @@ test('an invite can choose a model, but only one that works', async t => {
   for (const model of ['iris.5.glimpse', 'other', 5, null]) assert.equal((await ask(model)).status, 400)
 })
 
+test('if Sign-Speak does not answer, it is asked once more', async t => {
+  for (const [failures, status] of [[1, 200], [9, 504]]) {
+    let calls = 0
+    const own = createApp({
+      apiKey: KEY, inviteCode: 'x', signSpeakTimeoutMs: 30,
+      fetchImpl: async (url, { signal }) => {
+        if (++calls > failures) return Response.json({ client_secret: {} })
+        // Keeps the process awake, as a real request would.
+        await new Promise((_, reject) => { const wait = setTimeout(() => {}, 5000); signal.onabort = () => { clearTimeout(wait); reject(signal.reason) } })
+      },
+    }).listen(0, '127.0.0.1')
+    t.after(() => own.close())
+    await new Promise(resolve => own.once('listening', resolve))
+    const response = await fetch(`http://127.0.0.1:${own.address().port}/api/secret`, { method: 'POST', body: JSON.stringify({ invite: 'x' }) })
+    assert.deepEqual([calls, response.status === 504 ? 504 : 200], [2, status])
+  }
+})
+
 test('serves the page but no other files', async () => {
   const page = await fetch(base + '/')
   assert.equal(page.status, 200)

@@ -3,7 +3,7 @@
  * A key is kept in memory (storage.session), never on disk, and Chrome clears
  * it on exit. A plain variable would be lost whenever Chrome stops the background.
  */
-import { mintWithInvite, mintWithKey } from '../common/mint.js'
+import { check, mintWithInvite, mintWithKey } from '../common/mint.js'
 
 const SERVER = 'https://handshell.onrender.com'
 const WAKE_TRIES = 5
@@ -15,8 +15,16 @@ const read = async () => {
   return { key, invite }
 }
 
-export const useKey = key => chrome.storage.session.set({ key })
-export const useInvite = invite => chrome.storage.local.set({ invite })
+/** Both are checked first, and kept only if they work. */
+export async function useKey(key) {
+  await check(() => mintWithKey(key))
+  await chrome.storage.session.set({ key })
+}
+export async function useInvite(invite) {
+  await wake()
+  await check(() => mintWithInvite(SERVER, invite))
+  await chrome.storage.local.set({ invite })
+}
 export async function forget() {
   await Promise.all([chrome.storage.session.remove('key'), chrome.storage.local.remove('invite')])
 }

@@ -20,13 +20,14 @@ var mintBody = (model = DEFAULT_MODEL) => ({
 });
 
 // src/common/mint.js
-var TIMEOUT_MS = 2e4;
-async function post(url, headers, body) {
+var KEY_TIMEOUT_MS = 8e3;
+var INVITE_TIMEOUT_MS = 18e3;
+async function post(url, headers, body, timeout) {
   const response = await fetch(url, {
     method: "POST",
     headers,
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS)
+    signal: AbortSignal.timeout(timeout)
   }).catch(() => {
     throw new Error("network_failed");
   });
@@ -34,8 +35,20 @@ async function post(url, headers, body) {
   if (!response.ok) throw new Error(data.error?.code ?? data.error ?? "server_error");
   return data;
 }
-var mintWithKey = (key, model) => post(`${API}/realtime/client_secrets`, { ...MINT_HEADERS, Authorization: `Bearer ${key}` }, mintBody(model));
-var mintWithInvite = (server, invite, model) => post(`${server}/api/secret`, { "Content-Type": "application/json" }, { invite, model });
+async function mintWithKey(key, model) {
+  if (!/^[\x21-\x7e]+$/.test(key)) throw new Error("invalid_api_key");
+  return post(`${API}/realtime/client_secrets`, { ...MINT_HEADERS, Authorization: `Bearer ${key}` }, mintBody(model), KEY_TIMEOUT_MS);
+}
+var mintWithInvite = (server, invite, model) => post(`${server}/api/secret`, { "Content-Type": "application/json" }, { invite, model }, INVITE_TIMEOUT_MS);
+var isTemporary = (error) => ["network_failed", "sign_speak_timeout"].includes(error.message);
+async function check(mint2) {
+  try {
+    await mint2();
+  } catch (error) {
+    if (!isTemporary(error)) throw error;
+    await mint2();
+  }
+}
 
 // src/chrome-extension/access.js
 var SERVER = "https://handshell.onrender.com";
@@ -45,8 +58,15 @@ var read = async () => {
   const [{ key }, { invite }] = await Promise.all([chrome.storage.session.get("key"), chrome.storage.local.get("invite")]);
   return { key, invite };
 };
-var useKey = (key) => chrome.storage.session.set({ key });
-var useInvite = (invite) => chrome.storage.local.set({ invite });
+async function useKey(key) {
+  await check(() => mintWithKey(key));
+  await chrome.storage.session.set({ key });
+}
+async function useInvite(invite) {
+  await wake();
+  await check(() => mintWithInvite(SERVER, invite));
+  await chrome.storage.local.set({ invite });
+}
 async function forget() {
   await Promise.all([chrome.storage.session.remove("key"), chrome.storage.local.remove("invite")]);
 }

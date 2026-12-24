@@ -65,7 +65,9 @@ var REASONS = {
   server_unreachable: "Handshell could not reach its server. Check your internet connection, then try again.",
   network_failed: "The network request failed. Check your internet connection, then try again.",
   no_access: "Enter your invite code or API key to continue.",
-  invalid_api_key: "Sign-Speak did not accept that key.",
+  invalid_api_key: "Sign-Speak did not accept that API key. Check that you copied all of it.",
+  rate_limited: "Sign-Speak is refusing requests from this computer for now, after too many tries. Wait a few minutes, then try again.",
+  sign_speak_timeout: "Sign-Speak is not answering. Try again in a minute.",
   wrong_key_type: "That is not the right kind of key. Use one that starts with s8k_sk_.",
   insufficient_credits: "The Sign-Speak account is out of credits.",
   quota_exceeded: "The Sign-Speak account has reached its limit.",
@@ -82,7 +84,7 @@ var REASONS = {
   NotReadableError: "Another app is using the camera. Close it, then try again."
 };
 var ACCESS_REASONS = ["invalid_invite", "no_access", "invalid_api_key", "wrong_key_type"];
-var explain = (reason) => REASONS[reason] ?? `Something went wrong (${reason}). Turn signing on to try again.`;
+var explain = (reason, next = "Turn signing on to try again.") => REASONS[reason] ?? `Something went wrong (${reason}). ${next}`;
 var isAccessProblem = (reason) => ACCESS_REASONS.includes(reason);
 
 // src/common/compare.js
@@ -392,6 +394,9 @@ var MODELS = [
 var DEFAULT_MODEL = "iris.5.glance";
 var isUsableModel = (id) => MODELS.some((model) => model.id === id && !model.isDisabled);
 
+// src/common/mint.js
+var isTemporary = (error) => ["network_failed", "sign_speak_timeout"].includes(error.message);
+
 // src/common/signspeak.js
 var SignSpeak = class {
   #pc = null;
@@ -571,8 +576,7 @@ var Session = class {
       await run.connection.open(secret);
     } catch (error) {
       if (!isCurrent()) return;
-      const isNetwork = error instanceof TypeError || error.message === "network_failed";
-      if (isNetwork) return this.#retry(run, error.message);
+      if (error instanceof TypeError || isTemporary(error)) return this.#retry(run, error.message);
       this.#app.dispatch("sessionLost", { reason: error.message });
     }
   }
@@ -808,10 +812,22 @@ function startSetup({ useInvite, useKey, forget, turnOff: turnOff2 }) {
     $2(form).onsubmit = async (e) => {
       e.preventDefault();
       const value = $2(input).value.trim();
-      $2(input).value = "";
       if (!value) return;
-      await use(value);
-      show(true);
+      const buttons = $2("setup").querySelectorAll("button");
+      const slow = setTimeout(() => show(false, "Still checking. The server may be waking up, which can take a minute."), SLOW_MS);
+      show(false, "Checking...");
+      for (const button of buttons) button.disabled = true;
+      try {
+        await use(value);
+        $2(input).value = "";
+        show(true);
+      } catch (error) {
+        show(false, explain(error.message, "Try again."));
+        $2(input).focus();
+      } finally {
+        clearTimeout(slow);
+        for (const button of buttons) button.disabled = false;
+      }
     };
   };
   onSubmit("invite-form", "invite", useInvite);

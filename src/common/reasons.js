@@ -7,7 +7,9 @@ const REASONS = {
   server_unreachable: 'Handshell could not reach its server. Check your internet connection, then try again.',
   network_failed: 'The network request failed. Check your internet connection, then try again.',
   no_access: 'Enter your invite code or API key to continue.',
-  invalid_api_key: 'Sign-Speak did not accept that key.',
+  invalid_api_key: 'Sign-Speak did not accept that API key. Check that you copied all of it.',
+  rate_limited: 'Sign-Speak is refusing requests from this computer for now, after too many tries. Wait a few minutes, then try again.',
+  sign_speak_timeout: 'Sign-Speak is not answering. Try again in a minute.',
   wrong_key_type: 'That is not the right kind of key. Use one that starts with s8k_sk_.',
   insufficient_credits: 'The Sign-Speak account is out of credits.',
   quota_exceeded: 'The Sign-Speak account has reached its limit.',
@@ -25,5 +27,6 @@ const REASONS = {
 }
 const ACCESS_REASONS = ['invalid_invite', 'no_access', 'invalid_api_key', 'wrong_key_type']
 
-export const explain = reason => REASONS[reason] ?? `Something went wrong (${reason}). Turn signing on to try again.`
+export const explain = (reason, next = 'Turn signing on to try again.') =>
+  REASONS[reason] ?? `Something went wrong (${reason}). ${next}`
 export const isAccessProblem = reason => ACCESS_REASONS.includes(reason)
