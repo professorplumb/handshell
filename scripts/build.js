@@ -10,12 +10,23 @@ const { version } = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'
  * One entry per thing people install. `code` is bundled, so shared code from
  * src/common ends up inside. `pageScripts` are too, but wrapped in a function,
  * because Chrome can run them twice in one page. `files` are copied as they are.
- * To add a target, such as codex-cli: make src/<name>/ and list it here.
+ * To add a target: make src/<name>/ and list it here.
  */
 export const TARGETS = {
   'claude-plugin': {
     code: ['hooks/register.ts'],
     files: ['.claude-plugin/plugin.json', 'hooks/hooks.json'],
+  },
+  'codex-plugin': {
+    code: ['hooks/hook.js', 'hooks/bridge.js'],
+    platform: 'node',
+    files: ['.codex-plugin/plugin.json', 'hooks/hooks.json', 'skills/handshell/SKILL.md'],
+    async finish(out, src) {
+      const manifest = JSON.parse(await readFile(join(src, '.codex-plugin/plugin.json'), 'utf8'))
+      await writeFile(join(out, '.codex-plugin/plugin.json'), JSON.stringify({ ...manifest, version }, null, 2) + '\n')
+      // Node must know these are modules, wherever Codex copies them.
+      await writeFile(join(out, 'package.json'), '{ "type": "module" }\n')
+    },
   },
   'chrome-extension': {
     code: ['background.js', 'panel.js', 'panel.css', 'permission.js'],
@@ -29,7 +40,7 @@ export const TARGETS = {
 }
 
 export async function build({ outDir = join(ROOT, 'dist'), watch = false } = {}) {
-  for (const [name, { code, pageScripts = [], files, finish }] of Object.entries(TARGETS)) {
+  for (const [name, { code, pageScripts = [], files, finish, platform = 'browser' }] of Object.entries(TARGETS)) {
     const src = join(ROOT, 'src', name)
     const out = join(outDir, name)
     const copy = async () => {
@@ -47,6 +58,7 @@ export async function build({ outDir = join(ROOT, 'dist'), watch = false } = {})
         outbase: src,
         bundle: true,
         format,
+        platform,
         target: 'es2023',
         charset: 'utf8',
         logLevel: 'warning',

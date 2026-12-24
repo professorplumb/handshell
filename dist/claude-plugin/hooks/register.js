@@ -1,3 +1,17 @@
+// src/common/link.js
+var SERVER = "https://handshell.onrender.com";
+function newToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+var pageUrl = (server, token, agent) => `${server}/#pair=${token}&agent=${agent}`;
+var openCommands = (url) => [
+  // A small Chrome window with no tabs, beside the terminal.
+  ["open", "-na", "Google Chrome", "--args", `--app=${url}`, "--window-size=440,860"],
+  ["open", url],
+  ["xdg-open", url]
+];
+
 // src/common/prompt.js
 var MIX_UPS = [
   ["insect", "a software bug"],
@@ -32,19 +46,24 @@ var STOPPED = "the session was stopped and nobody has sent input since";
 var DROPPED = "was removed from the queue before it ran";
 var link = null;
 var held = [];
-function newToken() {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function report($, to, id, state) {
+async function post($, to, path, body) {
   try {
-    await $.http.fetch(`${to.server}/api/state`, {
+    await $.http.fetch(to.server + path, {
       method: "POST",
       headers: { authorization: `Bearer ${to.token}`, "content-type": "application/json" },
-      body: JSON.stringify({ id, state })
+      body: JSON.stringify(body)
     });
   } catch {
   }
+}
+async function report($, to, id, state) {
+  await post($, to, "/api/state", { id, state });
+}
+async function disconnect($) {
+  const old = link;
+  link = null;
+  held = [];
+  if (old) await post($, old, "/api/end", {});
 }
 async function deliver($, to, message) {
   let reason = "";
@@ -89,13 +108,7 @@ async function poll($) {
   }
 }
 async function openPage($, url) {
-  const attempts = [
-    // A small Chrome window with no tabs, beside the terminal.
-    ["open", "-na", "Google Chrome", "--args", `--app=${url}`, "--window-size=440,860"],
-    ["open", url],
-    ["xdg-open", url]
-  ];
-  for (const argv of attempts) {
+  for (const argv of openCommands(url)) {
     try {
       if ((await $.process.run(argv, { timeoutMs: 1e4 })).exitCode === 0) return true;
     } catch {
@@ -104,7 +117,7 @@ async function openPage($, url) {
   return false;
 }
 function register(on, options) {
-  const server = String(options.server || "https://handshell.onrender.com").replace(/\/+$/, "");
+  const server = String(options.server || SERVER).replace(/\/+$/, "");
   on("session.start", async ($, e, next) => {
     $.clock.every(1e3, () => poll($));
     await $.command.register({
@@ -115,18 +128,21 @@ function register(on, options) {
     return next(e);
   });
   on("command.run", { command: "handshell" }, async ($, e) => {
-    held = [];
+    await disconnect($);
     if (e.args.trim() === "stop") {
-      link = null;
       $.ui.status(void 0);
       return { text: "Handshell is disconnected." };
     }
     link = { server, token: newToken(), lastId: 0, isPolling: false, failures: 0 };
-    const url = `${server}/#pair=${link.token}`;
+    const url = pageUrl(server, link.token, "claude");
     const isOpen = await openPage($, url);
     $.ui.status("ready for signing");
     if (!isOpen) $.ui.log(`Open this private link in Chrome: ${url}`);
     return { text: INTRO };
+  });
+  on("session.end", async ($, e, next) => {
+    await disconnect($);
+    return next(e);
   });
   on("turn.complete", async ($, e, next) => {
     const waiting = held;

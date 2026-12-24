@@ -1,4 +1,4 @@
-import { access, api, isPractice, mint } from './access.js'
+import { access, agent, api, isPractice, mint } from './access.js'
 import { Phrases } from './phrases.js'
 import { explain } from '../common/reasons.js'
 import { startReviewBox } from '../common/review-box.js'
@@ -34,7 +34,7 @@ function sendToAgent() {
     app,
     say,
     action: () => 'Sending',
-    describeOther: other => `Claude will also see the live version: ${other}`,
+    describeOther: other => `${agent.model} will also see the live version: ${other}`,
     send,
   })
 
@@ -45,15 +45,15 @@ function sendToAgent() {
       void follow(id, text)
     } catch (error) {
       throw new Error(error.message === 'not_connected'
-        ? 'Claude Code is not connected. Type /handshell in Claude Code.'
+        ? `${agent.name} is not connected. Type ${agent.command} in ${agent.name}.`
         : 'The message was not sent. Try again.')
     }
   }
 
   const PROGRESS = {
-    started: text => `Claude is working on: ${text}`,
-    blocked: () => 'Claude Code is stopped. Type anything there, and your message will follow.',
-    failed: () => 'Claude Code did not accept the message. Try sending it again.',
+    started: text => `${agent.model} is working on: ${text}`,
+    blocked: () => `${agent.name} is stopped. Type anything there, and your message will follow.`,
+    failed: () => `${agent.name} did not accept the message. Try sending it again.`,
   }
   let following = 0
 
@@ -72,9 +72,23 @@ function sendToAgent() {
 
   async function checkLink() {
     const status = await api('/api/status').catch(() => null)
-    $('link').textContent = status?.online ? 'Connected to Claude Code' : 'Waiting for Claude Code'
+    if (status?.ended) return end()
+    $('link').textContent = status?.online ? `Connected to ${agent.name}` : `Waiting for ${agent.name}`
     $('link').className = `link ${status?.online ? 'on' : 'off'}`
   }
-  setInterval(checkLink, 5000)
+  /** The agent's session is over, so nothing signed here could arrive. */
+  function end() {
+    clearInterval(checking)
+    following = 0
+    turnOff()
+    window.close()
+    // Chrome may refuse to close a window that a person opened as a tab.
+    $('setup').hidden = $('studio').hidden = true
+    $('ended').hidden = false
+    $('link').textContent = 'Disconnected'
+    $('link').className = 'link off'
+  }
+  $('ended').textContent = `${agent.name} is no longer connected. You can close this window. To sign again, type ${agent.command} in ${agent.name}.`
+  const checking = setInterval(checkLink, 3000)
   void checkLink()
 }

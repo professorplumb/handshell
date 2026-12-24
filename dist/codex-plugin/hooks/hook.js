@@ -1,0 +1,187 @@
+// src/codex-plugin/hooks/hook.js
+import { execFileSync as execFileSync2, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readFileSync as readFileSync2 } from "node:fs";
+import { basename as basename2, join as join2 } from "node:path";
+
+// src/common/link.js
+var SERVER = "https://handshell.onrender.com";
+function newToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+var pageUrl = (server, token, agent) => `${server}/#pair=${token}&agent=${agent}`;
+var openCommands = (url) => [
+  // A small Chrome window with no tabs, beside the terminal.
+  ["open", "-na", "Google Chrome", "--args", `--app=${url}`, "--window-size=440,860"],
+  ["open", url],
+  ["xdg-open", url]
+];
+
+// src/common/prompt.js
+var MIX_UPS = [
+  ["insect", "a software bug"],
+  ["restaurant", "a menu in the product"]
+];
+var OPENING = "Handshell is ready to translate ASL signing into English text.";
+var RULES = `${OPENING} Messages marked "[Signed in ASL]" are machine translations of signing. They often read as fluent English and are still wrong, so work out the intent from the conversation and project before taking the words literally.
+
+Common errors, as meant -> received:
+- Requests and questions become statements or trail off: "Start the AI test" -> "The AI test begins". "Please tell me how to say 'What's your name?' in French" -> "Please tell me, I'm French, and your name is..."
+- Roles and objects swap: "Please explain the last change to me" -> "One last change, please, let me explain". "Add a search box to the homepage" -> "Home pages are added to the search screen".
+- One word is wrong but believable: "settings page" -> "editing page". "Undo that" -> "Let go of that".
+- Words drop out: "where this function is used" -> "where functions are used".
+- Fingerspelled names become common words.
+- When the topic is software, an everyday sense replaces the technical one: ${MIX_UPS.map(([says, means]) => `"${says}" may mean ${means}`).join(", ")}.
+
+How to respond:
+- Work your interpretation into the start of the reply, so a mistake is easy to spot, such as "This project has 29 files."
+- Match unclear words and names to the closest thing in the conversation or project.
+- If two readings would lead to different answers, ask one short question. Confirm before doing anything hard to undo.
+- Do not comment on the person's English or signing. Reply in plain English.`;
+var INTRO = `${RULES}
+- "[Signed in ASL. Could also be: ...]" adds a second translation of the same signing. Either, both or neither may be right.`;
+var INTRO_LINE = RULES.replace(/\s*\n+(- )?/g, " ");
+var INTRO_ONLY = "For now, just say that you are ready.";
+var isMarked = (text) => text.replace(INTRO_LINE, "").includes("[Signed in ASL");
+
+// src/codex-plugin/hooks/runs.js
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+var NAME = /^[\w-]{1,100}$/;
+var Runs = class {
+  #folder;
+  constructor(folder) {
+    this.#folder = join(folder, "runs");
+    mkdirSync(this.#folder, { recursive: true, mode: 448 });
+  }
+  #path(session2) {
+    if (!NAME.test(session2)) throw new Error("bad session id");
+    return join(this.#folder, `${session2}.json`);
+  }
+  /** `{ id, window, isStopped, begun }`, or null when not connected. */
+  get(session2) {
+    try {
+      return JSON.parse(readFileSync(this.#path(session2), "utf8"));
+    } catch {
+      return null;
+    }
+  }
+  set(session2, run) {
+    const path = this.#path(session2);
+    writeFileSync(`${path}.new`, JSON.stringify(run), { mode: 384 });
+    renameSync(`${path}.new`, path);
+  }
+  update(session2, change) {
+    const run = this.get(session2);
+    if (run) this.set(session2, { ...run, ...change(run) });
+  }
+  /** The bridge notices that its file is gone, and stops. */
+  remove(session2) {
+    rmSync(this.#path(session2), { force: true });
+  }
+  sessions() {
+    return readdirSync(this.#folder).filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5));
+  }
+};
+
+// src/codex-plugin/hooks/terminal.js
+import { execFileSync } from "node:child_process";
+import { statSync } from "node:fs";
+import { basename } from "node:path";
+var ps = (...args) => {
+  try {
+    return execFileSync("ps", args, { encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+};
+var parseWindows = (output) => output.split("\n").flatMap((line) => {
+  const [, pid, tty, command] = /^\s*(\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line) ?? [];
+  return pid && !tty.startsWith("?") && basename(command) === "codex" ? [{ pid: Number(pid), tty }] : [];
+});
+var lastTyped = (tty) => {
+  try {
+    return statSync(`/dev/${tty}`).atimeMs;
+  } catch {
+    return 0;
+  }
+};
+function startOf(pid) {
+  const [, state, started] = /^(\S+)\s+(.+)$/.exec(ps("-o", "stat=,lstart=", "-p", String(pid))) ?? [];
+  return state && !state.startsWith("Z") ? started : "";
+}
+function currentWindow() {
+  const [latest] = parseWindows(ps("-Ao", "pid=,tty=,comm=")).map((found) => ({ ...found, at: lastTyped(found.tty) })).sort((a, b) => b.at - a.at);
+  return latest ? { pid: latest.pid, started: startOf(latest.pid) } : null;
+}
+
+// src/codex-plugin/hooks/hook.js
+var COMMAND = /^\s*\$handshell(?::handshell)?(?:\s+(stop))?\s*$/;
+var input = JSON.parse(readFileSync2(0, "utf8"));
+var session = input.session_id;
+var runs = new Runs(process.env.PLUGIN_DATA);
+var reply = (value) => console.log(JSON.stringify(value));
+var refuse = (reason) => reply({ decision: "block", reason });
+function openPage(url) {
+  return openCommands(url).some(([command, ...args]) => {
+    try {
+      execFileSync2(command, args, { stdio: "ignore", timeout: 5e3 });
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+function codexPath() {
+  try {
+    const parent = execFileSync2("ps", ["-o", "comm=", "-p", String(process.ppid)], { encoding: "utf8" }).trim();
+    if (parent.startsWith("/") && basename2(parent) === "codex") return parent;
+  } catch {
+  }
+  return "codex";
+}
+function start() {
+  const window = currentWindow();
+  if (!window) return refuse("Handshell works with Codex in a terminal. It could not find one.");
+  const server = (process.env.HANDSHELL_SERVER || SERVER).replace(/\/+$/, "");
+  const token = newToken();
+  const id = randomUUID();
+  runs.set(session, { id, window, isStopped: false, begun: [] });
+  spawn(process.execPath, [join2(import.meta.dirname, "bridge.js")], {
+    detached: true,
+    stdio: "ignore",
+    env: { ...process.env, HANDSHELL_LINK: JSON.stringify({ server, token, session, id, codex: codexPath() }) }
+  }).unref();
+  const url = pageUrl(server, token, "codex");
+  reply({
+    systemMessage: openPage(url) ? "Handshell is open. Sign in its window." : `Open this private link in Chrome: ${url}`,
+    hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: `${INTRO}
+
+${INTRO_ONLY}` }
+  });
+}
+function leaveOthers() {
+  const others = runs.sessions().filter((other) => other !== session);
+  if (!others.length) return;
+  const window = currentWindow();
+  const left = others.filter((other) => window && runs.get(other)?.window.pid === window.pid);
+  for (const other of left) runs.remove(other);
+  if (left.length) reply({ systemMessage: "Handshell was connected to your last conversation, and is now closed. Type $handshell to use it here." });
+}
+function prompt() {
+  const command = COMMAND.exec(input.prompt);
+  if (command?.[1]) {
+    runs.remove(session);
+    return refuse("Handshell is disconnected.");
+  }
+  if (isMarked(input.prompt)) {
+    return runs.update(session, (run) => ({ isStopped: false, begun: [...run.begun, input.prompt].slice(-20) }));
+  }
+  leaveOthers();
+  if (command) return start();
+  runs.update(session, () => ({ isStopped: false }));
+}
+if (input.hook_event_name === "UserPromptSubmit") prompt();
+if (input.hook_event_name === "Interrupt") runs.update(session, () => ({ isStopped: true }));
+if (input.hook_event_name === "SessionEnd") runs.remove(session);

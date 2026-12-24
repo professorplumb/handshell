@@ -44,7 +44,18 @@ test('a message reaches only its own session, and is dropped once acknowledged',
   assert.deepEqual(await (await call(`/api/messages?after=${id}`)).json(), { messages: [] })
 
   await call('/api/state', { body: { id, state: 'started' } })
-  assert.deepEqual(await (await call(`/api/status?id=${id}`)).json(), { online: true, state: 'started' })
+  assert.deepEqual(await (await call(`/api/status?id=${id}`)).json(), { online: true, ended: false, state: 'started' })
+})
+
+test('when a session ends, its page finds out and its messages are dropped', async () => {
+  const token = 'e'.repeat(64)
+  const body = { text: 'Too late.' }
+  await call('/api/messages?after=0', { token })
+  assert.equal((await call('/api/messages', { token, body })).status, 201)
+  assert.equal((await call('/api/end', { token, body: {} })).status, 200)
+  assert.deepEqual(await (await call('/api/status', { token })).json(), { online: false, ended: true, state: null })
+  assert.equal((await call('/api/messages?after=0', { token })).status, 410)
+  assert.equal((await call('/api/messages', { token, body })).status, 409)
 })
 
 test('ids keep rising after a server restart', async () => {

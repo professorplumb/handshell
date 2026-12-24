@@ -51,6 +51,7 @@ export class Relay {
       session = { queue: [], nextId: after + 1, seen: 0, states: new Map(), wake: null }
       this.#sessions.set(this.#key(token), session)
     }
+    if (session.isEnded) return { status: 410, error: 'ended' }
     session.seen = this.#now()
     session.queue = session.queue.filter(m => m.id > after)
     this.#expire(session)
@@ -74,9 +75,22 @@ export class Relay {
     })
   }
 
+  /** The agent's session is over. Kept until swept, so the page can find out. */
+  end(token) {
+    const session = this.#get(token)
+    if (!session) return
+    session.isEnded = true
+    session.queue = []
+    session.wake?.()
+  }
+
+  isEnded(token) {
+    return !!this.#get(token)?.isEnded
+  }
+
   isOnline(token) {
     const session = this.#get(token)
-    return !!session && this.#now() - session.seen < ONLINE_WINDOW
+    return !!session && !session.isEnded && this.#now() - session.seen < ONLINE_WINDOW
   }
 
   /** `other` is a second reading of the same signing, if there was one. */

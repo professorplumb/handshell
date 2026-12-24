@@ -1,4 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code'
+import { newToken, openCommands, pageUrl, SERVER } from '../../common/link.js'
 import { INTRO, mark } from '../../common/prompt.js'
 
 type Message = { id: number; text: string; other?: string }
@@ -10,21 +11,29 @@ const DROPPED = 'was removed from the queue before it ran'
 let link: Link | null = null
 let held: Message[] = []
 
-function newToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
-}
-
-async function report($: EngineInterface, to: Link, id: number, state: string) {
+async function post($: EngineInterface, to: Link, path: string, body: object) {
   try {
-    await $.http.fetch(`${to.server}/api/state`, {
+    await $.http.fetch(to.server + path, {
       method: 'POST',
       headers: { authorization: `Bearer ${to.token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ id, state }),
+      body: JSON.stringify(body),
     })
   } catch {
     // The page only loses a status line.
   }
+}
+
+// A plain function, because Claude Code's checker follows `$` only into those.
+async function report($: EngineInterface, to: Link, id: number, state: string) {
+  await post($, to, '/api/state', { id, state })
+}
+
+/** Disconnects, and tells the page to close itself. */
+async function disconnect($: EngineInterface) {
+  const old = link
+  link = null
+  held = []
+  if (old) await post($, old, '/api/end', {})
 }
 
 async function deliver($: EngineInterface, to: Link, message: Message) {
@@ -73,13 +82,7 @@ async function poll($: EngineInterface) {
 }
 
 async function openPage($: EngineInterface, url: string): Promise<boolean> {
-  const attempts = [
-    // A small Chrome window with no tabs, beside the terminal.
-    ['open', '-na', 'Google Chrome', '--args', `--app=${url}`, '--window-size=440,860'],
-    ['open', url],
-    ['xdg-open', url],
-  ]
-  for (const argv of attempts) {
+  for (const argv of openCommands(url)) {
     try {
       if ((await $.process.run(argv, { timeoutMs: 10_000 })).exitCode === 0) return true
     } catch {
@@ -91,7 +94,7 @@ async function openPage($: EngineInterface, url: string): Promise<boolean> {
 
 // A plain function, because Claude Code's checker doesn't accept the bundler's `var`.
 export function register(on: Parameters<Register>[0], options: Parameters<Register>[1]) {
-  const server = String(options.server || 'https://handshell.onrender.com').replace(/\/+$/, '')
+  const server = String(options.server || SERVER).replace(/\/+$/, '')
 
   on('session.start', async ($, e, next) => {
     $.clock.every(1000, () => poll($))
@@ -104,19 +107,23 @@ export function register(on: Parameters<Register>[0], options: Parameters<Regist
   })
 
   on('command.run', { command: 'handshell' }, async ($, e) => {
-    held = []
+    await disconnect($)
     if (e.args.trim() === 'stop') {
-      link = null
       $.ui.status(undefined)
       return { text: 'Handshell is disconnected.' }
     }
     link = { server, token: newToken(), lastId: 0, isPolling: false, failures: 0 }
-    // The token is in the fragment, which browsers never send to a server.
-    const url = `${server}/#pair=${link.token}`
+    const url = pageUrl(server, link.token, 'claude')
     const isOpen = await openPage($, url)
     $.ui.status('ready for signing')
     if (!isOpen) $.ui.log(`Open this private link in Chrome: ${url}`)
     return { text: INTRO }
+  })
+
+  // Also after /clear and /resume, when Claude no longer has the introduction.
+  on('session.end', async ($, e, next) => {
+    await disconnect($)
+    return next(e)
   })
 
   // After Esc, submissions are refused until the person's next input.

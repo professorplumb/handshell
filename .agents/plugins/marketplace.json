@@ -1,0 +1,11 @@
+{
+  "name": "handshell",
+  "plugins": [
+    {
+      "name": "handshell",
+      "source": { "source": "local", "path": "./dist/codex-plugin" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 Sign to your coding agent in ASL.
 
-Handshell translates your signing into text with [Sign-Speak](https://www.sign-speak.com), shows it to you, then sends it to your open Claude Code session. You get a few seconds to cancel or fix each message.
+Handshell translates your signing into text with [Sign-Speak](https://www.sign-speak.com), shows it to you, then sends it to your open Claude Code or Codex session, or puts it in a web chat. You get a few seconds to cancel or fix each message.
 
 ## Practice mode
 
@@ -23,11 +23,30 @@ While this repository is private, you also need access to it and to be signed in
 2. Type `/handshell`. A small window opens, already connected to your session. Enter your invite code or API key, and allow the camera. A code is remembered, but a key has to be entered in each new window.
 3. Press the hand button (or the spacebar) and sign. Press it again to stop. While it is off, no video is sent.
 
-`/handshell stop` disconnects. Claude Code still asks for tool approvals in the terminal, as usual.
+`/handshell stop` disconnects. The window closes by itself when you disconnect, use `/clear`, or quit Claude Code. Claude Code still asks for tool approvals in the terminal, as usual.
 
 If you press Esc to stop Claude, type anything in the terminal before signing again. Claude Code holds new messages until you do.
 
 To update: `claude plugin marketplace update handshell`, then `claude plugin update handshell@handshell`, then restart Claude Code.
+
+## Use it with Codex
+
+You need Codex CLI in a terminal on macOS or Linux, [Node](https://nodejs.org) 24 or later, Google Chrome, a camera, and an invite code or your own Sign-Speak API key.
+
+```sh
+codex plugin marketplace add professorplumb/handshell
+codex plugin add handshell@handshell
+```
+
+1. Start Codex in a window that is not full screen: `codex`
+2. The first time, Codex says that hooks need review. Choose **Trust all and continue**, or review them first. Handshell can't start without them. Codex asks again after an update.
+3. Type `$handshell` and press Enter twice: once to pick it, once to send it. A small window opens, already connected. Then sign as described for Claude Code above.
+
+`$handshell stop` disconnects, and the window closes by itself when you quit Codex. After `/new` or switching conversations, type `$handshell` again **before signing**. Until you type something there, signed messages still go to the earlier conversation.
+
+If you press Esc to stop Codex, type anything before signing again, as with Claude Code.
+
+To update: `codex plugin marketplace upgrade handshell`, then `codex plugin add handshell@handshell`, then restart Codex.
 
 ## Chrome extension
 
@@ -81,16 +100,17 @@ pnpm test
 | Folder | What it is |
 |---|---|
 | `src/common` | Shared code: camera, Sign-Speak session, review countdown, what agents are told |
-| `src/web` | The web app: practice mode, and the window Claude Code opens |
+| `src/web` | The web app: practice mode, and the window Claude Code and Codex open |
 | `src/server` | Serves the web app, gets Sign-Speak session secrets, passes messages to the plugin |
 | `src/claude-plugin` | Claude Code plugin |
+| `src/codex-plugin` | Codex plugin. `hook.js` runs briefly for each prompt; `bridge.js` keeps running while connected, and passes messages to `codex queue` |
 | `src/chrome-extension` | Chrome extension |
 | `dist/<name>` | What people install. Built from `src/<name>`; never edit it by hand |
 
-- **`dist/` is committed** because Claude Code installs plugins straight from the repository. Run `pnpm build` before committing; a test fails if you forget.
+- **`dist/` is committed** because Claude Code and Codex install plugins straight from the repository. Run `pnpm build` before committing; a test fails if you forget.
 - **To release the extension:** bump `version` in `package.json`, run `pnpm build`, commit, push, then run `pnpm release`. It runs the tests, zips `dist/chrome-extension` and publishes a GitHub release. Install steps are in `scripts/release-notes.md`.
-- **To add a target,** such as `codex-cli`, create `src/codex-cli` and add it to `TARGETS` in `scripts/build.js`.
-- **To try the plugin while working on it:** run `pnpm build:watch`, and start Claude Code with `claude --plugin-dir ./dist/claude-plugin`.
+- **To add a target,** create `src/<name>` and add it to `TARGETS` in `scripts/build.js`.
+- **To try the plugin while working on it:** run `pnpm build:watch`, and start Claude Code with `claude --plugin-dir ./dist/claude-plugin`. For Codex, run `codex plugin marketplace add .` and `codex plugin add handshell@handshell`, and set `HANDSHELL_SERVER` to use another server.
 - The web app and server run directly from `src/`, with no build. The plugin uses the hosted server unless you change its `server` option.
 
 ## Privacy

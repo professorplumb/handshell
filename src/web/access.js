@@ -3,11 +3,19 @@ import { check, mintWithInvite, mintWithKey } from '../common/mint.js'
 // Private values arrive in the fragment, which is never sent to a server.
 const hash = new URLSearchParams(location.hash.slice(1))
 if (hash.has('pair')) sessionStorage.setItem('pair', hash.get('pair'))
+if (hash.has('agent')) sessionStorage.setItem('agent', hash.get('agent'))
 if (hash.has('invite')) localStorage.setItem('invite', hash.get('invite'))
 if (location.hash) history.replaceState(null, '', location.pathname)
 
 const pair = sessionStorage.getItem('pair')
 export const isPractice = !pair
+
+const AGENTS = {
+  claude: { name: 'Claude Code', model: 'Claude', command: '/handshell' },
+  codex: { name: 'Codex', model: 'Codex', command: '$handshell' },
+}
+const named = sessionStorage.getItem('agent')
+export const agent = Object.hasOwn(AGENTS, named) ? AGENTS[named] : AGENTS.claude
 
 // Only ever in memory, so it is gone when this window closes or reloads.
 let key = ''

@@ -135,10 +135,15 @@ export function createApp({
       if (!STATES.has(state)) throw new HttpError(400, 'invalid_state')
       return [relay.setState(token, id, state) ? 200 : 404, {}]
     },
+    'POST /api/end': async req => {
+      relay.end(tokenOf(req))
+      return [200, {}]
+    },
     'GET /api/status': async (req, url) => {
       const token = tokenOf(req)
       return [200, {
         online: relay.isOnline(token),
+        ended: relay.isEnded(token),
         state: relay.stateOf(token, Number(url.searchParams.get('id'))),
       }]
     },
