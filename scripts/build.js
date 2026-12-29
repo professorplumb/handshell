@@ -35,6 +35,10 @@ export const TARGETS = {
     async finish(out, src) {
       const manifest = JSON.parse(await readFile(join(src, 'manifest.json'), 'utf8'))
       await writeFile(join(out, 'manifest.json'), JSON.stringify({ ...manifest, version }, null, 2) + '\n')
+      // Chrome doesn't let extensions download code, so the hand detector goes along.
+      for (const file of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'gesture_recognizer.task', 'LICENSE']) {
+        await cp(join(ROOT, 'src/vendor', file), join(out, 'vendor', file))
+      }
     },
   },
 }

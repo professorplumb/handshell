@@ -8,6 +8,14 @@
  *   waiting    signing on, in line for a free Sign-Speak slot
  *   listening  signing on, no signing right now
  *   reading    signing on, translating
+ *   reviewing  signing on, but hands give commands and aren't translated
+ *
+ * Each input has one event, whatever sends it:
+ *   hand       the Signing button, the spacebar, or a fingertip in the corner
+ *   translated a phrase ended. This is the only way into `reviewing`
+ *   reviewed   sent or canceled, by gesture, button or clock, or nothing to review
+ *   edit       the edit gesture: the next phrase corrects the message
+ *   resume     hands went on signing: the next phrase adds to the message
  *
  * Nothing may wait in `starting` for ever: Session gives each step a time limit,
  * then tries again (`reconnecting`) or gives up with a reason (`sessionLost`).
@@ -27,13 +35,19 @@ export const TRANSITIONS = {
   preview: { camera: 'off', hand: 'starting', cameraLost: 'off' },
   starting: { ...whileSigningIsOn, step: 'starting', reconnecting: 'starting', queued: 'waiting', ready: 'listening' },
   waiting: { ...whileSigningIsOn, reconnecting: 'starting', ready: 'listening' },
-  listening: { ...whileSigningIsOn, reconnecting: 'starting', signs: 'reading', translated: 'listening' },
-  reading: { ...whileSigningIsOn, reconnecting: 'starting', signs: 'reading', translated: 'listening' },
+  listening: { ...whileSigningIsOn, reconnecting: 'starting', signs: 'reading', translated: 'reviewing' },
+  // `phrase` is a translation that arrives when the next phrase has already begun.
+  reading: { ...whileSigningIsOn, reconnecting: 'starting', signs: 'reading', phrase: 'reading', translated: 'reviewing' },
+  // `raised` and `lowered` only stop and restart the clock.
+  reviewing: {
+    ...whileSigningIsOn, reconnecting: 'starting', translated: 'reviewing', raised: 'reviewing', lowered: 'reviewing',
+    reviewed: 'listening', edit: 'listening', resume: 'reading',
+  },
 }
 
 export const isCameraOn = state => state !== 'off'
 export const isSigningOn = state => state !== 'off' && state !== 'preview'
-export const isConnected = state => state === 'listening' || state === 'reading'
+export const isConnected = state => ['listening', 'reading', 'reviewing'].includes(state)
 
 export class App {
   state = 'off'

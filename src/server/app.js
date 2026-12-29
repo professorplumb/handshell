@@ -6,10 +6,10 @@ import { extname } from 'node:path'
 import { API, DEFAULT_MODEL, MINT_HEADERS, isUsableModel, mintBody } from '../common/session-config.js'
 import { MAX_TEXT, Relay } from './relay.js'
 
-// The page's own files are served at /, and shared code at /common/. A browser
+// The page's own files are served at /, and shared code at /common/ and /vendor/. A browser
 // resolves "../common/x.js" from /app.js to /common/x.js, so nothing needs a build.
 const FILES = new Map()
-for (const [prefix, folder] of [['', '../web/'], ['common/', '../common/']]) {
+for (const [prefix, folder] of [['', '../web/'], ['common/', '../common/'], ['vendor/', '../vendor/']]) {
   const url = new URL(folder, import.meta.url)
   for (const name of readdirSync(url)) FILES.set(prefix + name, new URL(name, url))
 }
@@ -17,10 +17,13 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.task': 'application/octet-stream',
 }
 const SECURITY = {
   'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; " +
     "connect-src 'self' https://api.sign-speak.com; media-src 'self' blob:; " +
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'Permissions-Policy': 'camera=(self), microphone=()',
@@ -153,7 +156,7 @@ export function createApp({
     const name = path === '/' ? 'index.html' : path.slice(1)
     if (!FILES.has(name) || !TYPES[extname(name)]) throw new HttpError(404, 'not_found')
     const body = await readFile(FILES.get(name))
-    res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[extname(name)], 'Cache-Control': 'no-cache' })
+    res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[extname(name)], 'Cache-Control': name.startsWith('vendor/') ? 'public, max-age=604800' : 'no-cache' })
     res.end(body)
   }
 

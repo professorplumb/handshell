@@ -37,7 +37,7 @@ function explainCamera(event, previous) {
 }
 
 let usesKey = false
-const { app, say, turnOff } = startStudio({
+const { app, hands, say, turnOff } = startStudio({
   usesKey: () => usesKey,
   mint: async model => (await ask('mint', { model })).secret,
   onAccessProblem: reason => setup.reset(explain(reason)),
@@ -113,6 +113,7 @@ async function putInChat(type, name, data = {}) {
 
 startReviewBox({
   app,
+  hands,
   say,
   action: () => (isSending() ? 'Sending' : 'Adding to the chat'),
   send: text => putInChat('addSigned', 'Your message', { text }),

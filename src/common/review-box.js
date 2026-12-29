@@ -1,6 +1,6 @@
 /** The translation box, with its countdown, Cancel and Send buttons. */
 import { Review } from './review.js'
-import { isSigningOn } from './state.js'
+import { isConnected } from './state.js'
 
 const $ = id => document.getElementById(id)
 
@@ -9,41 +9,39 @@ const $ = id => document.getElementById(id)
  * @param describeOther words for the live version, or nothing to leave it out
  * @param send delivers a message. It throws an error for the person if it can't.
  */
-export function startReviewBox({ app, say, action, describeOther, send }) {
-  const review = new Review({
-    seconds: Number(localStorage.getItem('seconds') ?? 3),
-    onChange: draw,
-    onSend: deliver,
-  })
-
-  app.subscribe(({ state, event }) => {
-    if (event.type === 'signs') review.signing(event.text)
-    // A new connection can't finish what the old one was reading.
-    if (event.type === 'reconnecting' && review.phase === 'signing') review.done('')
-    if (event.type === 'translated') review.done(event.text, event.live)
-    if (!isSigningOn(state)) review.hold()
-  })
-
+export function startReviewBox({ app, hands, say, action, describeOther, send }) {
   // The review controls show in these phases only.
   const NOTES = {
     countdown: left => `${action()} in ${left}. Sign again to add more.`,
-    paused: () => 'Paused. Continue when you are ready.',
+    raised: () => 'Paused while your hands are up. Keep signing to add more.',
+    editing: () => 'Sign your correction.',
+    waiting: () => (isConnected(app.state) ? 'Paused. Send it, or sign to add more.' : 'Paused. Continue when you are ready.'),
     sent: () => `${action()}...`,
   }
 
-  function draw() {
-    const { phase, text, live, left, seconds } = review
-    const shown = [text, live].filter(Boolean).join(' ')
-    if ($('text').value !== shown) $('text').value = shown
-    $('text').readOnly = phase === 'signing'
+  // Passed in, because the first call comes while `review` is still being made.
+  function draw(review) {
+    const { phase, shown, left, seconds } = review
+    if ($('text').value !== shown) {
+      $('text').value = shown
+      $('text').scrollTop = $('text').scrollHeight // The newest words.
+    }
+    $('text').readOnly = phase === 'reading'
     $('review').hidden = !(phase in NOTES)
     $('cancel').disabled = $('send').disabled = phase === 'sent'
     $('bar').value = phase === 'countdown' ? left / seconds : 0
-    $('other').hidden = !describeOther || !review.other || phase === 'signing'
+    $('other').hidden = !describeOther || !review.other || phase === 'reading'
     $('other').textContent = describeOther?.(review.other) ?? ''
     const note = NOTES[phase]?.(Math.ceil(left)) ?? ''
     if ($('countdown').textContent !== note) $('countdown').textContent = note
   }
+
+  const review = new Review({
+    app,
+    seconds: Number(localStorage.getItem('seconds') ?? 3),
+    onChange: draw,
+    onSend: deliver,
+  })
 
   async function deliver(text, other) {
     say(`${action()}...`)
@@ -56,15 +54,18 @@ export function startReviewBox({ app, say, action, describeOther, send }) {
     }
   }
 
-  $('text').onfocus = () => { if (review.phase === 'countdown') review.hold() }
+  $('text').onfocus = () => { if (app.state === 'reviewing') review.hold() }
   $('text').oninput = () => review.edit($('text').value)
   // A click counts only on release, so stop the clock as soon as a button is pressed.
   for (const button of [$('cancel'), $('send')]) {
     button.onpointerdown = () => review.hold()
     button.onkeydown = e => { if (e.key === ' ') review.hold() }
   }
-  $('cancel').onclick = () => { review.cancel(); say('Message canceled.') }
-  $('send').onclick = () => review.send()
+  const cancel = () => { review.cancel(); say('Message canceled.') }
+  const sendNow = () => review.send()
+  $('cancel').onclick = cancel
+  $('send').onclick = sendNow
+  Object.assign(hands.commands, { cancel, send: sendNow })
   $('review-setting').hidden = false
   $('seconds').value = String(review.seconds)
   $('seconds').onchange = () => {

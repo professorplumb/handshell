@@ -92,8 +92,8 @@ export function findIntro() {
 
 export const addIntro = isSending => add(() => (findIntro().isIntroduced ? '' : `${INTRO_LINE} ${INTRO_ONLY}`), isSending)
 
-/** One mark covers everything signed into the same message. */
+/** One mark covers everything signed into the same message. Edits go on the same line. */
 export const addSigned = (signed, { withIntro, isSending }) => add(before => [
   withIntro && !findIntro().isIntroduced && INTRO_LINE,
-  isMarked(before) ? signed : mark({ text: signed }),
+  isMarked(before) ? squash(signed) : mark({ text: squash(signed) }),
 ].filter(Boolean).join(' '), isSending)

@@ -104,14 +104,18 @@ codex plugin add handshell@handshell
 
 ## Signing
 
-1. Click the hand button, or press the spacebar, to turn signing on. The first time, allow the camera.
+1. Turn signing on: click the hand button, press the spacebar, or, if the camera is already on, hold a fingertip in the **top right corner** of the camera picture. The first time, allow the camera.
 2. Wait for **Ready for signing**, then sign. The translation appears as you go.
-3. When you pause, a 3-second countdown starts.
+3. When you pause, a 3-second countdown starts. The outline turns blue and dashed: your hands now give commands, and signing isn't translated.
    - **Do nothing** to let the message go.
-   - **Cancel** (or Esc) discards it.
-   - **Click in the text** to stop the countdown and fix it. Then press the send button.
-   - **Sign again** to add to it.
-4. Turn signing off when you're done. While it's off, no video is sent.
+   - **Thumbs up** sends it now.
+   - **Thumbs down**, Cancel or Esc discards it.
+   - **Index finger up** adds a correction. Sign it after "[Edit]" appears, such as "I meant settings, not service."
+   - **Keep signing** to add to the message.
+   - **Click in the text** to fix it by typing. Then press the send button.
+4. Turn signing off when you're done, the same way you turned it on. While it's off, no video is sent.
+
+Hold a handshape until its label fills up, then lower your hand. The countdown waits while your hands are up, and starts over when you lower them. On web chats, thumbs up only puts the message in the chat box, unless **Send messages automatically** is on.
 
 In **Settings** you can change the countdown, the pause that ends a phrase, the IRIS model, and your code or key.
 
@@ -121,7 +125,9 @@ In **Settings** you can change the countdown, the pause that ends a phrase, the 
 - **Read before it sends.** A translation can be fluent English and still be wrong: "settings page" once became "editing page".
 - **Requests may turn into statements.** "Start the AI test" became "The AI test begins." Agents are told to expect this, so it's often fine to send.
 - **Some signs have an everyday and a software meaning.** A software "bug" may come out as an insect, and a "menu" as a restaurant's.
-- **Spelled-out names are the least reliable.** They can turn into common words. Type them in, or describe the thing instead: "the settings file".
+- **Add context.** Longer, complete sentences often come through better than a few words.
+- **For technical words, fingerspell or use common signs.** In our tests, fingerspelling words like "debug", "prompt" and "backend" usually worked. Specialist software signs often didn't.
+- **Spelled-out file and project names are less reliable.** They can turn into common words. Type them in, or describe the thing instead: "the settings file".
 - **If it's wrong, sign it again** or phrase it another way. A second try often works.
 
 ### How agents make sense of imperfect translations
@@ -187,7 +193,8 @@ pnpm test
 
 | Folder | What it is |
 |---|---|
-| `src/common` | Shared code: camera, Sign-Speak session, review countdown, what agents are told |
+| `src/common` | Shared code: camera, Sign-Speak session, review countdown, gestures, what agents are told. `state.js` lists every mode and what leads to it |
+| `src/vendor` | The hand detector |
 | `src/web` | The web app: practice mode, and the window Claude Code and Codex open |
 | `src/server` | Serves the web app, gets Sign-Speak session secrets, passes messages to the plugin |
 | `src/claude-plugin` | Claude Code plugin |
@@ -218,13 +225,14 @@ How the Chrome extension's parts divide the work:
 ## Privacy
 
 - While signing is on, live video goes to Sign-Speak for translation. Handshell never saves video.
+- Gestures are read on your own computer, by Google's MediaPipe hand detector. It sends nothing to Google. While signing is off, your video never leaves your computer.
 - With the plugins, messages pass through the Handshell server. They stay in memory until your session collects them, for 10 minutes at most.
 - Your own Sign-Speak API key is kept in memory only. It goes straight to Sign-Speak, never to our server.
 - Each session has its own random pairing token. Don't share the page's link.
 
 ## Credits
 
-Icons are from [Lucide](https://lucide.dev) (ISC license).
+Icons are from [Lucide](https://lucide.dev) (ISC license). The hand detector is [MediaPipe](https://ai.google.dev/edge/mediapipe) (Apache 2.0).
 
 ## License
 

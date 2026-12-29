@@ -26,6 +26,21 @@ test('either button works from every state', () => {
   }
 })
 
+test('the review has one way in, and named ways out', () => {
+  const into = state => Object.entries(TRANSITIONS).flatMap(([from, events]) =>
+    (from === state ? [] : Object.entries(events).filter(([, to]) => to === state).map(([event]) => event)))
+  assert.deepEqual([...new Set(into('reviewing'))], ['translated'])
+  const reviewing = ['hand', 'ready', 'signs', 'translated']
+  assert.equal(run(...reviewing), 'reviewing')
+  for (const [event, next] of [['reviewed', 'listening'], ['edit', 'listening'], ['resume', 'reading'], ['hand', 'preview'], ['raised', 'reviewing']]) {
+    assert.equal(run(...reviewing, event), next, event)
+  }
+  // Commands mean nothing anywhere else.
+  for (const [state, events] of Object.entries(TRANSITIONS)) {
+    if (state !== 'reviewing') assert.ok(!['reviewed', 'edit', 'resume', 'raised', 'lowered'].some(event => event in events), state)
+  }
+})
+
 test('results are ignored unless signing is on', () => {
   for (const state of ['off', 'preview', 'starting', 'waiting']) {
     assert.equal(TRANSITIONS[state].signs, undefined)

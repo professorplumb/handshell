@@ -7,7 +7,7 @@ import { startSetup, startStudio } from '../common/studio.js'
 
 const $ = id => document.getElementById(id)
 
-const { app, say, turnOff } = startStudio({ mint, usesKey: access.usesKey, onAccessProblem: reason => setup.reset(explain(reason)) })
+const { app, hands, say, turnOff } = startStudio({ mint, usesKey: access.usesKey, onAccessProblem: reason => setup.reset(explain(reason)) })
 const setup = startSetup({ ...access, turnOff })
 setup.show(access.has())
 
@@ -20,7 +20,8 @@ function practice() {
   let last = ''
   $('text').readOnly = true
   app.subscribe(({ state, event }) => {
-    if (event.type === 'translated' && event.text.trim()) {
+    if (state === 'reviewing') app.dispatch('reviewed') // Nothing is sent, so there's no countdown.
+    if (['phrase', 'translated'].includes(event.type) && event.text.trim()) {
       last = event.text.trim()
       phrases.add(last, event.live)
     }
@@ -32,6 +33,7 @@ function practice() {
 function sendToAgent() {
   startReviewBox({
     app,
+    hands,
     say,
     action: () => 'Sending',
     describeOther: other => `${agent.model} will also see the live version: ${other}`,

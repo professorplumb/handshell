@@ -5,6 +5,8 @@
 import { toggleButton } from './button.js'
 import { Camera } from './camera.js'
 import { record, recordSignSpeak, saveLog } from './log.js'
+import { Hands } from './hands.js'
+import { showHands } from './hand-guide.js'
 import { explain, isAccessProblem } from './reasons.js'
 import { DEFAULT_MODEL, MODELS, isUsableModel } from './session-config.js'
 import { Session } from './session.js'
@@ -19,6 +21,7 @@ const LABELS = {
   waiting: 'Waiting for a free slot...',
   listening: 'Ready for signing',
   reading: 'Reading your signing...',
+  reviewing: 'Check your message',
 }
 
 // What `starting` is waiting for, so a slow step can be named.
@@ -66,8 +69,15 @@ export function startStudio({ mint, usesKey, onAccessProblem, explainFirst = () 
   remember($('pause'), 'pause', '1000')
 
   const camera = new Camera(app, $('video'))
+  const guide = showHands(app, $('camera'))
+  const hands = new Hands(app, $('video'), {
+    log: detail => record('hands', detail),
+    onHold: guide.hold,
+    onWorking: () => guide.show(hands),
+  })
   new Session(app, {
     camera,
+    hands,
     mint: () => {
       record('app', { model: $('model').value })
       return mint($('model').value)
@@ -107,11 +117,15 @@ export function startStudio({ mint, usesKey, onAccessProblem, explainFirst = () 
     document.title = `${isConnected(state) ? 'Signing ON' : 'Signing off'} - Handshell`
   })
 
+  let hasUnfinished = false
   app.subscribe(({ state, previous, event }) => {
+    // Reaching for the corner looks like signing too, but has no words.
+    const isDropped = hasUnfinished && previous === 'reading' && !isSigningOn(state)
+    hasUnfinished = state === 'reading' && event.type !== 'phrase' && (hasUnfinished || !!event.text)
     if (event.reason) {
       say(explainFirst(event, previous) ?? explain(event.reason))
       if (isAccessProblem(event.reason)) onAccessProblem(event.reason)
-    } else if (previous === 'reading' && !isSigningOn(state)) {
+    } else if (isDropped) {
       say('Signing turned off. Unfinished signing was dropped.')
     } else if (event.type === 'hand' || event.type === 'camera') {
       say('')
@@ -128,7 +142,7 @@ export function startStudio({ mint, usesKey, onAccessProblem, explainFirst = () 
 
   const turnOff = () => { if (isCameraOn(app.state)) app.dispatch('camera') }
   window.addEventListener('pagehide', turnOff)
-  return { app, say, turnOff }
+  return { app, hands, say, turnOff }
 }
 
 /** The first screen: an invite code or an API key. */

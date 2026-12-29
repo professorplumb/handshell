@@ -5,6 +5,9 @@
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "scripting", "storage"],
   "host_permissions": ["https://claude.ai/*", "https://chatgpt.com/*", "https://gemini.google.com/*", "https://handshell.onrender.com/*"],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://api.sign-speak.com https://handshell.onrender.com; media-src 'self' blob:; object-src 'none'"
+  },
   "background": { "service_worker": "background.js", "type": "module" },
   "content_scripts": [
     {

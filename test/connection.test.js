@@ -6,7 +6,7 @@ import { App } from '../src/common/state.js'
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
 
 /** `behave(connection, n)` plays the part of Sign-Speak for the nth connection. */
-function setUp(t, { behave = () => {}, mint = async () => ({}), muted = false } = {}) {
+function setUp(t, { behave = () => {}, mint = async () => ({}), muted = false, hands } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const app = new App()
   const connections = []
@@ -14,13 +14,14 @@ function setUp(t, { behave = () => {}, mint = async () => ({}), muted = false } 
   app.subscribe(({ event }) => { if (event.reason) lost.push(event.reason) })
   const camera = { ready: Promise.resolve({ getVideoTracks: () => [{ muted }] }) }
   new Session(app, {
-    camera, mint, log: () => {}, pauseMs: () => 1000,
+    camera, mint, hands, log: () => {}, pauseMs: () => 1000,
     connect: options => {
       const connection = {
         ...options, frames: 0, isClosed: false,
         open: async () => behave(connection, connections.length),
         framesSent: async () => connection.frames,
-        send: () => {},
+        sent: [],
+        send: type => { connection.sent.push(type) },
         close: () => { connection.isClosed = true; options.onClose('closed') },
       }
       connections.push(connection)
@@ -93,4 +94,67 @@ test('turning signing off and on while connecting leaves one live connection', a
   admit(connections.at(-1))
   await wait(1000)
   assert.equal(app.state, 'listening')
+})
+
+/** Signs one phrase, up to the review. */
+async function reachReview(t, hands) {
+  const all = setUp(t, { behave: admit, hands })
+  all.app.dispatch('hand')
+  await settle()
+  const [connection] = all.connections
+  const hear = event => connection.onEvent(event)
+  const activity = state => hear({ type: 'sign_activity_detection.activity', state })
+  const keepAlive = async ms => { for (let i = 0; i < ms; i += 500) { connection.frames += 15; await all.wait(500) } }
+  activity('signing')
+  activity('idle')
+  await keepAlive(1000)
+  hear({ type: 'slr.transcript.done', text: 'Fix it.' })
+  assert.equal(all.app.state, 'reviewing')
+  assert.deepEqual(connection.sent, ['slr.start', 'slr.stop'])
+  return { ...all, connection, hear, activity, wait: keepAlive }
+}
+
+test('a command during the review is never translated', async t => {
+  const hands = { isWorking: true, isBusy: true }
+  const { app, connection, activity, wait } = await reachReview(t, hands)
+  activity('signing')
+  await wait(5000)
+  assert.equal(app.state, 'reviewing')
+  hands.isBusy = false
+  app.dispatch('edit')
+  activity('idle')
+  await wait(2000)
+  assert.equal(connection.sent.length, 2)
+  activity('signing')
+  assert.deepEqual(connection.sent.slice(2), ['slr.start'])
+})
+
+test('hands that never rest after a command are read after a moment', async t => {
+  const { app, connection, activity, wait } = await reachReview(t, { isWorking: true, isBusy: true })
+  activity('signing')
+  app.dispatch('edit')
+  await wait(500)
+  assert.equal(connection.sent.length, 2)
+  await wait(500)
+  assert.deepEqual(connection.sent.slice(2), ['slr.start'])
+})
+
+test('signing on during the review adds to the message, but a wave does not', async t => {
+  const { app, connection, activity, wait } = await reachReview(t, { isWorking: true, isBusy: false })
+  activity('signing')
+  await wait(500)
+  activity('idle')
+  await wait(2000)
+  assert.equal(app.state, 'reviewing')
+  activity('signing')
+  await wait(1000)
+  assert.equal(app.state, 'reading')
+  assert.deepEqual(connection.sent.slice(2), ['slr.start'])
+})
+
+test('without the hand detector, signing during the review adds at once', async t => {
+  const { app, connection, activity } = await reachReview(t, undefined)
+  activity('signing')
+  assert.equal(app.state, 'reading')
+  assert.equal(connection.sent.length, 3)
 })

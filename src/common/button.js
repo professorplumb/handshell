@@ -3,13 +3,15 @@ const ICONS = {
   hand: '<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
 }
 
+export const icon = (name, more = '') => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}${more}</svg>`
+
 /** A round on/off button. It follows the app's state through `isOn`. */
-export function toggleButton(app, { id, icon, name, press, isOn }) {
+export function toggleButton(app, { id, icon: picture, name, press, isOn }) {
   const element = document.createElement('div')
   element.className = 'toggle'
   element.innerHTML = `
     <button id="${id}" aria-labelledby="${id}-label">
-      <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}<path class="slash" d="M2 2l20 20"/></svg>
+      ${icon(picture, '<path class="slash" d="M2 2l20 20"/>')}
     </button>
     <span id="${id}-label"></span>`
   const button = element.querySelector('button')
