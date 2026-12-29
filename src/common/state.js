@@ -15,7 +15,7 @@
  *   translated a phrase ended. This is the only way into `reviewing`
  *   reviewed   sent or canceled, by gesture, button or clock, or nothing to review
  *   edit       the edit gesture: the next phrase corrects the message
- *   resume     hands went on signing: the next phrase adds to the message
+ *   add        raised hands: the next phrase adds to the message
  *
  * Nothing may wait in `starting` for ever: Session gives each step a time limit,
  * then tries again (`reconnecting`) or gives up with a reason (`sessionLost`).
@@ -41,7 +41,7 @@ export const TRANSITIONS = {
   // `raised` and `lowered` only stop and restart the clock.
   reviewing: {
     ...whileSigningIsOn, reconnecting: 'starting', translated: 'reviewing', raised: 'reviewing', lowered: 'reviewing',
-    reviewed: 'listening', edit: 'listening', resume: 'reading',
+    reviewed: 'listening', edit: 'listening', add: 'listening',
   },
 }
 

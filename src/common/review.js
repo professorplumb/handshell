@@ -42,6 +42,8 @@ export class Review {
     if (state !== 'reading') this.live = '' // Unfinished signing is dropped.
     if (state !== 'reviewing') this.#stop()
     else if (!this.text) return this.#app.dispatch('reviewed')
+    // The correction had no words in it, so go on waiting for one.
+    else if (this.#isEdit) return this.#app.dispatch('edit')
     else {
       if (event.type === 'raised' || event.type === 'lowered') this.isRaised = event.type === 'raised'
       else if (previous !== 'reviewing') this.isRaised = false

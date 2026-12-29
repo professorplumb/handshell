@@ -16,7 +16,7 @@ Sign to Claude, ChatGPT or Gemini in ASL. You need Google Chrome on a computer w
 3. Enter your invite code or API key.
 4. Click **Put in chat**, then send that message. It tells the assistant what to expect.
 5. Click the **Signing** button. The first time, allow the camera in the tab that opens.
-6. Wait for **Ready for signing**, then sign. When you stop, a short countdown starts, and then your message goes in the chat box. During the countdown, thumbs up adds it now, thumbs down cancels, and index finger up lets you sign a correction.
+6. Wait for **Ready for signing**, then sign. When you stop, a short countdown starts, and then your message goes in the chat box. During the countdown, thumbs up adds it now, thumbs down cancels, index finger up lets you sign a correction, and any other raised hand lets you add more.
 7. Press Send in the chat.
 
 ## Update an older version

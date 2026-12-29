@@ -104,18 +104,18 @@ codex plugin add handshell@handshell
 
 ## Signing
 
-1. Turn signing on: click the hand button, press the spacebar, or, if the camera is already on, hold a fingertip in the **top right corner** of the camera picture. The first time, allow the camera.
+1. Turn signing on: click the hand button, press the spacebar, or, if the camera is already on, hold a fingertip in **either top corner** of the camera picture. The first time, allow the camera.
 2. Wait for **Ready for signing**, then sign. The translation appears as you go.
 3. When you pause, a 3-second countdown starts. The outline turns blue and dashed: your hands now give commands, and signing isn't translated.
    - **Do nothing** to let the message go.
    - **Thumbs up** sends it now.
    - **Thumbs down**, Cancel or Esc discards it.
    - **Index finger up** adds a correction. Sign it after "[Edit]" appears, such as "I meant settings, not service."
-   - **Keep signing** to add to the message.
+   - **Any other raised hand** lets you add to the message: lower it, then sign.
    - **Click in the text** to fix it by typing. Then press the send button.
 4. Turn signing off when you're done, the same way you turned it on. While it's off, no video is sent.
 
-Hold a handshape until its label fills up, then lower your hand. The countdown waits while your hands are up, and starts over when you lower them. On web chats, thumbs up only puts the message in the chat box, unless **Send messages automatically** is on.
+Hold a gesture until its label says **Lower your hand**, then lower it. The countdown waits while your hands are up, and nothing you do with them is translated until the review is over. On web chats, thumbs up only puts the message in the chat box, unless **Send messages automatically** is on.
 
 In **Settings** you can change the countdown, the pause that ends a phrase, the IRIS model, and your code or key.
 

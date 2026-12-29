@@ -49,12 +49,12 @@ test('raised hands stop the clock, and lowering them restarts it in full', t => 
   assert.deepEqual(sent, ['Fix the bug.'])
 })
 
-test('signing on adds to the message', t => {
+test('raised hands add to the message', t => {
   const { app, sent, sign, tick } = setup(t)
   sign('Fix the bug.')
   tick(2000)
   app.dispatch('raised')
-  app.dispatch('resume')
+  app.dispatch('add')
   tick(8000)
   assert.deepEqual(sent, [])
   app.dispatch('translated', { text: 'Run the tests.' })
@@ -76,19 +76,20 @@ test('an edit gets a line of its own, and only the next phrase is marked', t => 
   app.dispatch('signs', { text: 'Settings' })
   assert.equal(review.shown, 'Where is the service menu?\n[Edit] Settings')
   app.dispatch('translated', { text: 'Settings, not service.' })
-  app.dispatch('resume')
+  app.dispatch('add')
   app.dispatch('translated', { text: 'Thanks.' })
   tick(3000)
   assert.deepEqual(sent, ['Where is the service menu?\n[Edit] Settings, not service. Thanks.'])
   assert.deepEqual(others, ['Where is the servant menu?\n[Edit] Settings, not service. Thanks.'])
 })
 
-test('an edit with no translation starts the clock again, still as an edit', t => {
+test('an edit with no words goes on waiting for the correction', t => {
   const { app, review, sign } = setup(t)
   sign('Fix it.')
   app.dispatch('edit')
   sign('')
-  assert.equal(app.state, 'reviewing')
+  assert.equal(app.state, 'listening')
+  assert.equal(review.phase, 'editing')
   assert.equal(review.text, 'Fix it.')
 })
 
@@ -130,7 +131,7 @@ test('the mouse or keyboard stops the clock until the person sends', t => {
 test('turning signing off keeps the message and drops unfinished signing', t => {
   const { app, review, sent, sign, tick } = setup(t)
   sign('Fix the bug.')
-  app.dispatch('resume')
+  app.dispatch('add')
   app.dispatch('signs', { text: 'Also run' })
   app.dispatch('hand')
   tick(20_000)

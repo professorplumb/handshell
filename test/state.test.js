@@ -32,12 +32,12 @@ test('the review has one way in, and named ways out', () => {
   assert.deepEqual([...new Set(into('reviewing'))], ['translated'])
   const reviewing = ['hand', 'ready', 'signs', 'translated']
   assert.equal(run(...reviewing), 'reviewing')
-  for (const [event, next] of [['reviewed', 'listening'], ['edit', 'listening'], ['resume', 'reading'], ['hand', 'preview'], ['raised', 'reviewing']]) {
+  for (const [event, next] of [['reviewed', 'listening'], ['edit', 'listening'], ['add', 'listening'], ['hand', 'preview'], ['raised', 'reviewing']]) {
     assert.equal(run(...reviewing, event), next, event)
   }
   // Commands mean nothing anywhere else.
   for (const [state, events] of Object.entries(TRANSITIONS)) {
-    if (state !== 'reviewing') assert.ok(!['reviewed', 'edit', 'resume', 'raised', 'lowered'].some(event => event in events), state)
+    if (state !== 'reviewing') assert.ok(!['reviewed', 'edit', 'add', 'raised', 'lowered'].some(event => event in events), state)
   }
 })
 

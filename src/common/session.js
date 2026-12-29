@@ -16,11 +16,9 @@ const MAX_STILL_CHECKS = 3
 // Video from just before signing was noticed, so the first sign isn't lost.
 // Sign-Speak's own automatic start appeared to use about this much.
 const PREROLL_MS = 2500
-// During the review, hands that sign for this long are adding to the message.
-const RESUME_MS = 1000
-const RECHECK_MS = 200
-// After a command, hands may still be on their way down.
-const SETTLE_MS = 800
+// After a gesture, Sign-Speak goes on seeing the hand's way down as signing for
+// about a second. Signing that lasts longer than this is real.
+const SETTLE_MS = 1500
 
 // Before it has seen enough signing, the model sometimes gives a caption credit.
 const FALSE_START = /^\s*captioned by(\s+asl\S*)?\W*$/i
@@ -44,7 +42,7 @@ export class Session {
   #run = null
 
   /** `hands` reads gestures. Without it, any signing adds to the message at once. */
-  constructor(app, { camera, mint, log, pauseMs, hands = { isWorking: false, isBusy: false }, connect = options => new SignSpeak(options) }) {
+  constructor(app, { camera, mint, log, pauseMs, hands = { isWorking: false }, connect = options => new SignSpeak(options) }) {
     this.#app = app
     this.#camera = camera
     this.#mint = mint
@@ -55,7 +53,9 @@ export class Session {
     app.subscribe(({ state, previous, event }) => {
       if (isSigningOn(state) && !this.#run) void this.#start()
       if (!isSigningOn(state) && this.#run) this.#stop()
-      if (this.#run && state !== previous) this.#follow(this.#run, state, previous, event)
+      if (this.#run && event.type === 'raised') this.#run.loweredAt = Infinity
+      if (this.#run && event.type === 'lowered') this.#run.loweredAt = performance.now()
+      if (this.#run && state !== previous) this.#follow(this.#run, state, previous)
     })
   }
 
@@ -72,7 +72,7 @@ export class Session {
     const { attempt, stream } = run
     const isCurrent = () => this.#run === run && run.attempt === attempt
     run.triesLeft -= 1
-    Object.assign(run, { isReady: false, isOpen: false, preroll: 0, stoppedAt: 0, isSigning: false, raisedAt: 0, live: '', frames: 0, stillChecks: 0 })
+    Object.assign(run, { isReady: false, isOpen: false, preroll: 0, stoppedAt: 0, isSigning: false, isSettling: false, loweredAt: -Infinity, live: '', frames: 0, stillChecks: 0 })
     try {
       this.#app.dispatch('step', { step: 'secret' })
       const secret = await this.#mint()
@@ -180,8 +180,8 @@ export class Session {
         return
       case 'sign_activity_detection.activity':
         run.isSigning = event.state === 'signing'
-        if (run.isSigning) run.raisedAt = performance.now()
-        if (this.#app.state === 'reviewing') return this.#considerResuming(run)
+        if (this.#app.state === 'reviewing') return this.#addWithoutGestures(run)
+        if (run.isSettling) return run.isSigning || this.#settled(run)
         return run.isSigning ? this.#begin(run) : this.#pause(run)
       case 'slr.transcript.delta':
         run.live = clean(event.text)
@@ -201,38 +201,44 @@ export class Session {
   }
 
   /** What a change of mode means for recognition. */
-  #follow(run, state, previous, event) {
-    clearTimeout(run.timers.resume)
+  #follow(run, state, previous) {
     clearTimeout(run.timers.settle)
-    if (state === 'reviewing' && run.isSigning) return this.#considerResuming(run)
-    if (previous !== 'reviewing') return
-    if (event.type === 'resume') return this.#begin(run, performance.now() - run.raisedAt)
-    // Never reach back into a command.
+    run.isSettling = false
+    if (state === 'reviewing') return this.#addWithoutGestures(run)
+    if (previous !== 'reviewing' || state !== 'listening') return
+    // Sent by the clock or a button, so there is no gesture to keep out.
+    const hadGesture = performance.now() - run.loweredAt < SETTLE_MS
+    run.loweredAt = -Infinity
+    if (!hadGesture) return run.isSigning && this.#begin(run)
     run.stoppedAt = performance.now()
-    if (state !== 'listening' || !run.isSigning) return
-    // Sign-Speak won't say again that signing started, because it never stopped.
-    this.#timer(run, 'settle', SETTLE_MS, () => { if (run.isSigning && !run.isOpen) this.#begin(run) })
+    run.isSettling = true
+    this.#timer(run, 'settle', SETTLE_MS, () => {
+      // Sign-Speak won't say again that signing started, if it never stopped.
+      if (run.isSigning) {
+        run.isSettling = false
+        this.#begin(run)
+      } else this.#settled(run)
+    })
   }
 
-  /** During the review: is this a command, or more signing? */
-  #considerResuming(run) {
-    clearTimeout(run.timers.resume)
-    if (!run.isSigning) return
-    if (!this.#hands.isWorking) return this.#app.dispatch('resume')
-    const check = () => {
-      if (this.#hands.isBusy) return this.#timer(run, 'resume', RECHECK_MS, check)
-      this.#app.dispatch('resume')
-    }
-    this.#timer(run, 'resume', RESUME_MS, check)
+  /** The hands are down. The next phrase never reaches back into the gesture. */
+  #settled(run) {
+    clearTimeout(run.timers.settle)
+    run.isSettling = false
+    run.stoppedAt = performance.now()
   }
 
-  /** `since`: how long ago the signing started, if it wasn't just now. */
-  #begin(run, since = 0) {
+  /** During the review only gestures count, unless they can't be read. */
+  #addWithoutGestures(run) {
+    if (run.isSigning && !this.#hands.isWorking) this.#app.dispatch('add')
+  }
+
+  #begin(run) {
     clearTimeout(run.timers.pause)
     if (!run.isOpen) {
       run.isOpen = true
       // Never reach back into the previous phrase.
-      const ms = Math.min(PREROLL_MS + since, performance.now() - run.stoppedAt)
+      const ms = Math.min(PREROLL_MS, performance.now() - run.stoppedAt)
       run.preroll = Math.round((ms * FPS) / 1000)
       this.#send(run, 'slr.start', { preroll_frames: run.preroll })
     }

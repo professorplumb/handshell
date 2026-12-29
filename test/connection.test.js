@@ -114,40 +114,52 @@ async function reachReview(t, hands) {
   return { ...all, connection, hear, activity, wait: keepAlive }
 }
 
-test('a command during the review is never translated', async t => {
-  const hands = { isWorking: true, isBusy: true }
-  const { app, connection, activity, wait } = await reachReview(t, hands)
-  activity('signing')
-  await wait(5000)
-  assert.equal(app.state, 'reviewing')
-  hands.isBusy = false
-  app.dispatch('edit')
-  activity('idle')
-  await wait(2000)
-  assert.equal(connection.sent.length, 2)
-  activity('signing')
-  assert.deepEqual(connection.sent.slice(2), ['slr.start'])
+test('hands during the review, and on their way down after it, are never translated', async t => {
+  for (const command of ['add', 'edit', 'reviewed']) {
+    const { app, connection, activity, wait } = await reachReview(t, { isWorking: true })
+    activity('signing')
+    app.dispatch('raised')
+    await wait(5000)
+    assert.equal(app.state, 'reviewing')
+    app.dispatch('lowered')
+    app.dispatch(command)
+    await wait(1000)
+    activity('idle')
+    await wait(3000)
+    assert.equal(connection.sent.length, 2, command)
+    activity('signing')
+    assert.deepEqual(connection.sent.slice(2), ['slr.start'])
+    t.mock.timers.reset()
+  }
 })
 
-test('hands that never rest after a command are read after a moment', async t => {
-  const { app, connection, activity, wait } = await reachReview(t, { isWorking: true, isBusy: true })
-  activity('signing')
-  app.dispatch('edit')
-  await wait(500)
-  assert.equal(connection.sent.length, 2)
-  await wait(500)
-  assert.deepEqual(connection.sent.slice(2), ['slr.start'])
-})
-
-test('signing on during the review adds to the message, but a wave does not', async t => {
-  const { app, connection, activity, wait } = await reachReview(t, { isWorking: true, isBusy: false })
-  activity('signing')
-  await wait(500)
-  activity('idle')
-  await wait(2000)
-  assert.equal(app.state, 'reviewing')
+test('a hand that only moves on its way down is not translated either', async t => {
+  const { app, connection, activity, wait } = await reachReview(t, { isWorking: true })
+  app.dispatch('raised')
+  app.dispatch('add')
   activity('signing')
   await wait(1000)
+  activity('idle')
+  await wait(3000)
+  assert.equal(connection.sent.length, 2)
+})
+
+test('without a gesture, the next phrase is read at once', async t => {
+  const { app, connection, activity } = await reachReview(t, { isWorking: true })
+  app.dispatch('reviewed')
+  activity('signing')
+  assert.equal(app.state, 'reading')
+  assert.deepEqual(connection.sent.slice(2), ['slr.start'])
+})
+
+test('signing that starts right after a gesture is read after a moment', async t => {
+  const { app, connection, activity, wait } = await reachReview(t, { isWorking: true })
+  app.dispatch('raised')
+  activity('signing')
+  app.dispatch('edit')
+  await wait(1000)
+  assert.equal(connection.sent.length, 2)
+  await wait(500)
   assert.equal(app.state, 'reading')
   assert.deepEqual(connection.sent.slice(2), ['slr.start'])
 })

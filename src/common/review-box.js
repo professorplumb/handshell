@@ -12,8 +12,8 @@ const $ = id => document.getElementById(id)
 export function startReviewBox({ app, hands, say, action, describeOther, send }) {
   // The review controls show in these phases only.
   const NOTES = {
-    countdown: left => `${action()} in ${left}. Sign again to add more.`,
-    raised: () => 'Paused while your hands are up. Keep signing to add more.',
+    countdown: left => `${action()} in ${left}. ${hands.isWorking ? 'Raise a hand' : 'Sign again'} to add more.`,
+    raised: () => 'Paused. Lower your hands to continue.',
     editing: () => 'Sign your correction.',
     waiting: () => (isConnected(app.state) ? 'Paused. Send it, or sign to add more.' : 'Paused. Continue when you are ready.'),
     sent: () => `${action()}...`,

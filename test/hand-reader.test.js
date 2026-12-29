@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { HandReader } from '../src/common/hand-reader.js'
 
 const hand = (shape, { tip = { x: 0.5, y: 0.4 }, y = 0.5, score = 0.9 } = {}) => ({ shape, score, tip, palm: { x: 0.5, y } })
+const leftCorner = hand('None', { tip: { x: 0.05, y: 0.08 } })
 const corner = hand('None', { tip: { x: 0.95, y: 0.08 } })
 
 function setup(isReviewing = true) {
@@ -17,9 +18,8 @@ function setup(isReviewing = true) {
 
 test('a held handshape counts once, when it is let go', () => {
   for (const [shape, command] of [['Thumb_Up', 'send'], ['Thumb_Down', 'cancel'], ['Pointing_Up', 'edit']]) {
-    const { commands, reader, see } = setup()
+    const { commands, see } = setup()
     see(2000, hand(shape))
-    assert.ok(reader.isBusy)
     assert.deepEqual(commands, [])
     see(500)
     assert.deepEqual(commands, [command])
@@ -27,21 +27,20 @@ test('a held handshape counts once, when it is let go', () => {
 })
 
 test('a short, uncertain or unknown handshape does nothing', () => {
-  const { commands, reader, see } = setup()
-  see(500, hand('Thumb_Up'))
+  const { commands, see } = setup()
+  see(400, hand('Thumb_Up'))
   see(500)
-  see(2000, hand('Thumb_Up', { score: 0.4 }))
-  see(2000, hand('Victory'))
-  assert.ok(!reader.isBusy)
+  see(2000, hand('Thumb_Up', { score: 0.4, y: 0.9 }))
+  see(2000, hand('Victory', { y: 0.9 }))
   see(500)
   assert.deepEqual(commands, [])
 })
 
 test('losing the hand for a moment does not start over', () => {
   const { commands, see } = setup()
-  see(400, hand('Thumb_Up'))
+  see(300, hand('Thumb_Up'))
   see(100)
-  see(400, hand('Thumb_Up'))
+  see(300, hand('Thumb_Up'))
   see(500)
   assert.deepEqual(commands, ['send'])
 })
@@ -78,6 +77,9 @@ test('the corner works in every mode, at once, and only once until the finger le
     see(500)
     see(800, corner)
     assert.deepEqual(commands, ['hand', 'hand'])
+    see(500)
+    see(800, leftCorner)
+    assert.deepEqual(commands, ['hand', 'hand', 'hand'])
   }
 })
 
@@ -97,4 +99,42 @@ test('raised hands are noticed during the review only, and resting hands are not
   review(true)
   see(50, hand('None'))
   assert.deepEqual(raised, [true, false, true])
+})
+
+test('raised hands ask to add more, once they are lowered', () => {
+  const { commands, see } = setup()
+  see(500)
+  see(3000, hand('None'))
+  assert.deepEqual(commands, [])
+  see(500, hand('None', { y: 0.9 }))
+  assert.deepEqual(commands, ['add'])
+})
+
+test('hands still up from the phrase must come down before they can add', () => {
+  const { commands, see, review } = setup(false)
+  see(500, hand('None'))
+  review(true)
+  see(3000, hand('None'))
+  see(500)
+  assert.deepEqual(commands, [])
+  see(1000, hand('None'))
+  see(500)
+  assert.deepEqual(commands, ['add'])
+})
+
+test('a raised hand on its way to or from a handshape means the handshape', () => {
+  const { commands, see } = setup()
+  see(500)
+  see(1000, hand('None'))
+  see(1000, hand('Thumb_Up'))
+  see(200, hand('None'))
+  see(500)
+  assert.deepEqual(commands, ['send'])
+})
+
+test('a command stops the clock however low the hand is', () => {
+  const { raised, see } = setup()
+  see(500)
+  see(200, hand('Thumb_Up', { y: 0.9 }))
+  assert.deepEqual(raised, [true])
 })

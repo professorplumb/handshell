@@ -59,14 +59,21 @@ video { filter: grayscale(1); }
 .camera[data-state="reviewing"] { border: 4px dashed var(--review); }
 .camera[data-state="reviewing"] video { filter: none; }
 .camera[data-state="reviewing"] .status { background: var(--review); color: #04182e; font-size: 19px; }
-.corner, .shapes span {
+.shapes span {
   --hold: 0;
   background: conic-gradient(var(--accent) calc(var(--hold) * 360deg), rgb(0 0 0 / .75) 0);
 }
-.corner { position: absolute; top: 0; right: 0; width: 16%; aspect-ratio: 1; padding: 5px; border-radius: 0 6px 0 50%; }
-.corner svg { width: 100%; height: 100%; padding: 18%; background: rgb(0 0 0 / .8); border-radius: 0 6px 0 50%; }
-.corner[data-on="true"] svg { background: var(--live); color: #06210f; }
-.shapes { position: absolute; left: 8px; top: 8px; display: grid; gap: 6px; margin: 0; font-size: 15px; font-weight: 600; }
+/* A small half-moon in each top corner. It fills from one side to the other. */
+.corner {
+  --hold: 0;
+  position: absolute; top: 0; width: 13%; aspect-ratio: 2; overflow: hidden; border-radius: 0 0 99px 99px;
+  background: conic-gradient(from 90deg at 50% 0, var(--accent) calc(var(--hold) * 180deg), rgb(0 0 0 / .7) 0);
+}
+.corner.left { left: 1.5%; }
+.corner.right { right: 1.5%; }
+.corner svg { display: block; width: 100%; height: 100%; stroke-width: 3; }
+.corner[data-on="true"] svg { color: var(--live); }
+.shapes { position: absolute; left: 8px; top: 18%; display: grid; gap: 6px; margin: 0; font-size: 15px; font-weight: 600; }
 .shapes span { display: block; padding: 3px; border-radius: 8px; }
 .shapes b { display: block; padding: 2px 10px; background: rgb(0 0 0 / .85); border-radius: 6px; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgb(110 231 168 / .6); } }

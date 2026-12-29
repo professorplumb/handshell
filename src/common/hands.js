@@ -7,6 +7,8 @@ const FILES = 'vendor/'
 // One look takes 40 to 70 ms on the processor of the Mac we tested. Using the graphics card
 // is faster, but its first use can freeze the page for seconds.
 const REST_MS = 50
+// Lower than the usual 0.5, to notice hands sooner near the edge of the picture.
+const MIN_HAND = 0.3
 const INDEX_TIP = 8
 const PALM = 9
 
@@ -14,7 +16,7 @@ async function loadDetector() {
   const { GestureRecognizer } = await import('../vendor/vision_bundle.mjs')
   return GestureRecognizer.createFromOptions(
     { wasmLoaderPath: `${FILES}vision_wasm_internal.js`, wasmBinaryPath: `${FILES}vision_wasm_internal.wasm` },
-    { baseOptions: { modelAssetPath: `${FILES}gesture_recognizer.task` }, runningMode: 'VIDEO', numHands: 2 },
+    { baseOptions: { modelAssetPath: `${FILES}gesture_recognizer.task` }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: MIN_HAND },
   )
 }
 
@@ -39,6 +41,7 @@ export class Hands {
   #reader
   #loading = null
   #timer = null
+  #held = null
 
   constructor(app, video, { log, onHold, onWorking, load = loadDetector }) {
     this.#app = app
@@ -47,7 +50,12 @@ export class Hands {
     this.#load = load
     this.onWorking = onWorking
     this.#reader = new HandReader({
-      onHold,
+      onHold: hold => {
+        // For the log: when a slow gesture was first seen, and whether it was lost.
+        if (hold?.target !== this.#held) log({ type: 'holding', state: hold?.target ?? 'nothing' })
+        this.#held = hold?.target
+        onHold(hold)
+      },
       onRaised: isRaised => app.dispatch(isRaised ? 'raised' : 'lowered'),
       onCommand: command => {
         log({ type: 'gesture', state: command })
@@ -62,10 +70,6 @@ export class Hands {
       this.#timer = null
       this.#reader.reset()
     })
-  }
-
-  get isBusy() {
-    return this.isWorking && this.#reader.isBusy
   }
 
   #schedule(ms) {
