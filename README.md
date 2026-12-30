@@ -34,7 +34,7 @@ To build everything yourself, see [Install from source](#install-from-source).
 2. Click the hand symbol in or beside the chat box. If you don't see it, click the Handshell icon in Chrome's toolbar, which may be in the puzzle-piece menu.
 3. Enter your invite code or API key. A key is forgotten when you close Chrome.
 4. Click **Put in chat**, then send that message. It tells the assistant what to expect. Do this once in each chat.
-5. [Sign](#signing). Your message goes in the chat box, and you press Send.
+5. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Your message goes in the chat box, and you press Send.
 
 To have Handshell press Send too, turn on **Send messages automatically** in Settings. Check the site's rules on automated use first.
 
@@ -59,7 +59,7 @@ You can ignore the note about a `userConfig` option.
 1. Start `claude` in a terminal window that is not full screen.
 2. Type `/handshell`. A small window opens, connected to your session.
 3. Enter your invite code or API key. A key has to be entered again in each new window.
-4. [Sign](#signing). Messages are sent to Claude Code when the countdown ends.
+4. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Messages are sent to Claude Code when the countdown ends.
 
 - **To disconnect,** type `/handshell stop`. The window also closes when you use `/clear` or quit.
 - **If you press Esc to stop Claude,** type anything in the terminal before signing again. Messages wait until you do.
@@ -89,7 +89,7 @@ codex plugin add handshell@handshell
 2. The first time, and after updates, Codex says that hooks need review. Choose **Trust all and continue**, or review them first. Handshell can't start without them.
 3. Type `$handshell` and press Enter twice: once to pick it, once to send it. A small window opens, connected to your session.
 4. Enter your invite code or API key. A key has to be entered again in each new window.
-5. [Sign](#signing). Messages are sent to Codex when the countdown ends.
+5. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Messages are sent to Codex when the countdown ends.
 
 - **To disconnect,** type `$handshell stop`. The window also closes when you quit.
 - **After `/new` or switching conversations,** type `$handshell` again before signing. Until you type something there, signed messages still go to the earlier conversation.
@@ -106,18 +106,33 @@ codex plugin add handshell@handshell
 
 1. Turn signing on: click the hand button, press the spacebar, or, if the camera is already on, hold a fingertip in **either top corner** of the camera picture. The first time, allow the camera.
 2. Wait for **Ready for signing**, then sign. The translation appears as you go.
-3. When you pause, a 3-second countdown starts. The outline turns blue and dashed: your hands now give commands, and signing isn't translated.
-   - **Do nothing** to let the message go.
-   - **Thumbs up** sends it now.
-   - **Thumbs down**, Cancel or Esc discards it.
-   - **Index finger up** adds a correction. Sign it after "[Edit]" appears, such as "I meant settings, not service."
-   - **Any other raised hand** lets you add to the message: lower it, then sign.
-   - **Click in the text** to fix it by typing. Then press the send button.
+3. When you pause, a 3-second countdown starts. Do nothing to let the message go, or use a [gesture](#gestures) or the buttons. You can also click in the text to fix it by typing, then press the send button.
 4. Turn signing off when you're done, the same way you turned it on. While it's off, no video is sent.
 
-Hold a gesture until its label says **Lower your hand**, then lower it. The countdown waits while your hands are up, and nothing you do with them is translated until the review is over. On web chats, thumbs up only puts the message in the chat box, unless **Send messages automatically** is on.
-
 In **Settings** you can change the countdown, the pause that ends a phrase, the IRIS model, and your code or key.
+
+### Gestures
+
+Once the camera is on, you can sign and send without touching the computer. Gestures work the same way **everywhere you use Handshell**: in the Chrome extension with Claude, ChatGPT and Gemini, and in the Claude Code and Codex plugins.
+
+**At any time: turn signing on or off.** Hold a fingertip on the target in either top corner of the camera picture until it fills up.
+
+**During the countdown: decide what happens to your message.** The outline turns blue and dashed, and the gestures appear on the camera picture.
+
+| Gesture | What it does |
+|---|---|
+| 👍 Thumbs up | Sends the message now |
+| 👎 Thumbs down | Cancels the message |
+| ☝️ Index finger up | Edits it. After "[Edit]" appears, sign your correction, such as "I meant settings, not service." |
+| ✋ Any other raised hand | Adds more. Sign the rest of your message. |
+
+1. Hold the gesture for about half a second, until its label says **Lower your hand**.
+2. Lower your hand. That's when it counts.
+
+- The countdown waits while your hands are up, and gestures are never translated.
+- After ☝️ or ✋, the message waits until you sign something. Then the countdown starts again.
+- **In Claude, ChatGPT and Gemini,** 👍 puts the message in the chat box. To have it sent too, turn on **Send messages automatically** in Settings. **In Claude Code and Codex,** it always sends.
+- [Practice mode](https://handshell.onrender.com) has no messages to send, so only the corners work there.
 
 ### Getting better translations
 
