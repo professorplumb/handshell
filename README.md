@@ -1,8 +1,8 @@
-# Handshell
+# Handshell ASL
 
 Sign to your AI agent in ASL.
 
-Handshell translates your signing into text with [Sign-Speak](https://www.sign-speak.com) and shows it to you. After a few seconds to cancel or fix it, the message goes to your agent.
+Handshell ASL translates your signing into text with [Sign-Speak](https://www.sign-speak.com) and shows it to you. After a few seconds to cancel or fix it, the message goes to your agent.
 
 | To sign to | Install |
 |---|---|
@@ -29,16 +29,16 @@ To build everything yourself, see [Install from source](#install-from-source).
 **Use**
 
 1. Open a chat on claude.ai, chatgpt.com or gemini.google.com.
-2. Click the hand symbol in or beside the chat box. If you don't see it, click the Handshell icon in Chrome's toolbar, which may be in the puzzle-piece menu.
+2. Click the hand symbol in or beside the chat box. If you don't see it, click the Handshell ASL icon in Chrome's toolbar, which may be in the puzzle-piece menu.
 3. Enter your invite code or API key. A key is forgotten when you close Chrome.
 4. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Your message goes in the chat box, and you press Send. Your first message in each chat includes a [short note](#how-agents-make-sense-of-imperfect-translations) for the assistant, unless you choose **Don't add**.
 
-To have Handshell press Send too, turn on **Send messages automatically** in Settings. Check the site's rules on automated use first.
+To have Handshell ASL press Send too, turn on **Send messages automatically** in Settings. Check the site's rules on automated use first.
 
 **Update**
 
 1. Download and open the new zip file, and replace the old folder in Documents with the new one.
-2. In `chrome://extensions`, click the round arrow on Handshell. Then reload your chat pages.
+2. In `chrome://extensions`, click the round arrow on Handshell ASL. Then reload your chat pages.
 
 ## Claude Code plugin
 
@@ -83,7 +83,7 @@ codex plugin add handshell@handshell
 **Use**
 
 1. Start `codex` in a terminal window that is not full screen.
-2. The first time, and after updates, Codex says that hooks need review. Choose **Trust all and continue**, or review them first. Handshell can't start without them.
+2. The first time, and after updates, Codex says that hooks need review. Choose **Trust all and continue**, or review them first. Handshell ASL can't start without them.
 3. Type `$handshell` and press Enter twice: once to pick it, once to send it. A small window opens, connected to your session.
 4. Enter your invite code or API key. A key has to be entered again in each new window.
 5. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Messages are sent to Codex when the countdown ends.
@@ -106,15 +106,15 @@ codex plugin add handshell@handshell
 3. When you pause, a 10-second countdown starts. To change its length, move the **Time to check it** slider. Do nothing to let the message go, or use a [gesture](#gestures) or the buttons. You can also click in the text to fix it by typing, then press the send button.
 4. Turn signing off when you're done, the same way you turned it on. While it's off, no video is sent.
 
-In **Settings** you can change how long Handshell waits after you stop signing before the countdown starts. The IRIS model and your code or key are under **Advanced**. For a reminder of all this, click **How to use** at the top of the window.
+In **Settings** you can change how long Handshell ASL waits after you stop signing before the countdown starts. The IRIS model and your code or key are under **Advanced**. For a reminder of all this, click **How to use** at the top of the window.
 
 ### Gestures
 
-Once the camera is on, you can sign and send without touching the computer. Gestures work the same way **everywhere you use Handshell**: in the Chrome extension with Claude, ChatGPT and Gemini, and in the Claude Code and Codex plugins.
+Once the camera is on, you can sign and send without touching the computer. Gestures work the same way **everywhere you use Handshell ASL**: in the Chrome extension with Claude, ChatGPT and Gemini, and in the Claude Code and Codex plugins.
 
 **At any time: turn signing on or off.** Hold one finger on the target in either top corner of the camera picture for a second, until it fills up. Only a single pointing finger counts, so other signs near a corner don't turn signing off.
 
-**During the countdown: decide what happens to your message.** The outline turns blue and dashed, and a row of four buttons appears under the picture. You can click them, or make the gesture that each one shows.
+**During the countdown: decide what happens to your message.** The outline turns blue and dashed, and a reminder of the four gestures appears under the picture. You can also click them.
 
 | Gesture | What it does |
 |---|---|
@@ -123,7 +123,7 @@ Once the camera is on, you can sign and send without touching the computer. Gest
 | ☝️ Index finger up | Edits it. After "[Edit]" appears, sign your correction, such as "I meant settings, not service." |
 | ✋ Any other raised hand | Adds more. Sign the rest of your message. |
 
-1. Hold the gesture for about half a second, until its button fills up and the bar under the picture says to **lower your hand**.
+1. Hold the gesture for about half a second, until its name fills up and the bar under the picture says to **lower your hand**.
 2. Lower your hand. That's when it counts.
 
 - The countdown waits while your hands are up, and gestures are never translated.
@@ -144,7 +144,7 @@ Once the camera is on, you can sign and send without touching the computer. Gest
 
 ### How agents make sense of imperfect translations
 
-Before your first message, Handshell gives the agent a short introduction, or "pre-prompt". It explains that messages marked `[Signed in ASL]` are machine translations, lists common mistakes like those above, and asks the agent to:
+Before your first message, Handshell ASL gives the agent a short introduction, or "pre-prompt". It explains that messages marked `[Signed in ASL]` are machine translations, lists common mistakes like those above, and asks the agent to:
 
 - work out what you meant from the conversation or project, not just the literal words
 - show how it understood you at the start of its reply, so a mistake is easy to spot
@@ -152,7 +152,7 @@ Before your first message, Handshell gives the agent a short introduction, or "p
 
 So a message doesn't have to be perfect to work. If the agent still misunderstands, just correct it.
 
-The plugins send the introduction when you start Handshell. In the Chrome extension, it's added to your first signed message, unless you choose **Don't add**. To send it by itself first, click **View**, then **Put in chat**. The full text is in [`src/common/prompt.js`](src/common/prompt.js).
+The plugins send the introduction when you start Handshell ASL. In the Chrome extension, it's added to your first signed message, unless you choose **Don't add**. To send it by itself first, click **View**, then **Put in chat**. The full text is in [`src/common/prompt.js`](src/common/prompt.js).
 
 With the plugins, if the live translation differed from the final one, the agent gets both.
 
@@ -161,7 +161,7 @@ With the plugins, if the live translation differed from the final one, the agent
 - **The first try is slow:** with an invite code or a plugin, our server may need about a minute to wake up.
 - **The translation is wrong:** cancel and sign it again, or fix the text. See [Getting better translations](#getting-better-translations).
 - **Phrases get cut off:** choose a longer wait in Settings.
-- **Anything else:** before you close Handshell, open **Settings**, then **Advanced**, and download the test log. Send us the file and say what happened. It includes your translated messages, but no video, codes or keys.
+- **Anything else:** before you close Handshell ASL, open **Settings**, then **Advanced**, and download the test log. Send us the file and say what happened. It includes your translated messages, but no video, codes or keys.
 
 ## Install from source
 
@@ -185,7 +185,7 @@ Then, from the `handshell` folder:
 From there, follow **Use** in each section above.
 
 **Update:** run `git pull`, `pnpm install` and `pnpm build`. Then:
-- **Chrome extension:** click the round arrow on Handshell in `chrome://extensions`, and reload your chat pages.
+- **Chrome extension:** click the round arrow on Handshell ASL in `chrome://extensions`, and reload your chat pages.
 - **Claude Code:** run the two update commands above, and restart it.
 - **Codex:** run `codex plugin add handshell@handshell` again, and restart it.
 
@@ -236,9 +236,9 @@ How the Chrome extension's parts divide the work:
 
 ## Privacy
 
-- While signing is on, live video goes to Sign-Speak for translation. Handshell never saves video.
+- While signing is on, live video goes to Sign-Speak for translation. Handshell ASL never saves video.
 - Gestures are read on your own computer, by Google's MediaPipe hand detector. It sends nothing to Google. While signing is off, your video never leaves your computer.
-- With the plugins, messages pass through the Handshell server. They stay in memory until your session collects them, for 10 minutes at most.
+- With the plugins, messages pass through the Handshell ASL server. They stay in memory until your session collects them, for 10 minutes at most.
 - Your own Sign-Speak API key is kept in memory only. It goes straight to Sign-Speak, never to our server.
 - Each session has its own random pairing token. Don't share the page's link.
 

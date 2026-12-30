@@ -28,7 +28,7 @@ let resume = null // What to turn on once the camera is allowed.
 function explainCamera(event, previous) {
   if (event.reason !== 'NotAllowedError') return undefined
   if (permission.state === 'denied') {
-    return 'Camera access is blocked. Right-click the Handshell icon in Chrome\'s toolbar, choose "View web permissions", and allow the camera.'
+    return 'Camera access is blocked. Right-click the Handshell ASL icon in Chrome\'s toolbar, choose "View web permissions", and allow the camera.'
   }
   // Chrome can't ask for the camera in a side panel, so ask once in a tab.
   resume = isSigningOn(previous) ? 'hand' : 'camera'
@@ -74,7 +74,7 @@ permission.addEventListener('change', followVisibility)
 const PAGE_ERRORS = {
   unsupported_page: "This page isn't a supported chat.",
   reload_page: 'Reload the chat page, then try again.',
-  no_chat_box: "Handshell couldn't find the chat box on this page.",
+  no_chat_box: "Handshell ASL couldn't find the chat box on this page.",
   not_inserted: 'The text may not have gone in correctly. Check the chat box.',
 }
 const askPage = (type, data) => ask(type, data).catch(error => {
@@ -99,7 +99,7 @@ showAutoSend()
 const NOT_SENT = {
   busy: 'The assistant is still answering. Press Send in the chat when it is done.',
   had_text: 'The chat box already had text, so nothing was sent. Check it, then press Send there.',
-  not_sent: "Handshell couldn't press Send. Press it in the chat.",
+  not_sent: "Handshell ASL couldn't press Send. Press it in the chat.",
 }
 
 /** Puts something in the chat, and sends it if the person chose that. */

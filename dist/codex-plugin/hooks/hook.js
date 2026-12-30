@@ -26,7 +26,7 @@ var MIX_UPS = [
   ["stimulate", "to prompt"],
   ["station", "a system"]
 ];
-var OPENING = "Handshell is ready to translate ASL signing into English text.";
+var OPENING = "Handshell ASL is ready to translate ASL signing into English text.";
 var RULES = `${OPENING} Messages marked "[Signed in ASL]" are machine translations of signing. They often read as fluent English and are still wrong, so work out the intent from the conversation and project before taking the words literally.
 
 The person signs in ASL, a full language with its own grammar. Treat them as a fully capable communicator: odd or brief wording comes from the translation, not from them. Read each message as a whole, because a phrase may stand for one idea: "machines work with no people" may mean automation.
@@ -151,7 +151,7 @@ function codexPath() {
 }
 function start() {
   const window = currentWindow();
-  if (!window) return refuse("Handshell works with Codex in a terminal. It could not find one.");
+  if (!window) return refuse("Handshell ASL works with Codex in a terminal. It could not find one.");
   const server = (process.env.HANDSHELL_SERVER || SERVER).replace(/\/+$/, "");
   const token = newToken();
   const id = randomUUID();
@@ -163,7 +163,7 @@ function start() {
   }).unref();
   const url = pageUrl(server, token, "codex");
   reply({
-    systemMessage: openPage(url) ? "Handshell is open. Sign in its window." : `Open this private link in Chrome: ${url}`,
+    systemMessage: openPage(url) ? "Handshell ASL is open. Sign in its window." : `Open this private link in Chrome: ${url}`,
     hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: `${INTRO}
 
 ${INTRO_ONLY}` }
@@ -175,13 +175,13 @@ function leaveOthers() {
   const window = currentWindow();
   const left = others.filter((other) => window && runs.get(other)?.window.pid === window.pid);
   for (const other of left) runs.remove(other);
-  if (left.length) reply({ systemMessage: "Handshell was connected to your last conversation, and is now closed. Type $handshell to use it here." });
+  if (left.length) reply({ systemMessage: "Handshell ASL was connected to your last conversation, and is now closed. Type $handshell to use it here." });
 }
 function prompt() {
   const command = COMMAND.exec(input.prompt);
   if (command?.[1]) {
     runs.remove(session);
-    return refuse("Handshell is disconnected.");
+    return refuse("Handshell ASL is disconnected.");
   }
   if (isMarked(input.prompt)) {
     return runs.update(session, (run) => ({ isStopped: false, begun: [...run.begun, input.prompt].slice(-20) }));

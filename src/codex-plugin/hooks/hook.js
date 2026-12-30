@@ -38,7 +38,7 @@ function codexPath() {
 
 function start() {
   const window = currentWindow()
-  if (!window) return refuse('Handshell works with Codex in a terminal. It could not find one.')
+  if (!window) return refuse('Handshell ASL works with Codex in a terminal. It could not find one.')
   const server = (process.env.HANDSHELL_SERVER || SERVER).replace(/\/+$/, '')
   const token = newToken()
   const id = randomUUID()
@@ -51,7 +51,7 @@ function start() {
   }).unref()
   const url = pageUrl(server, token, 'codex')
   reply({
-    systemMessage: openPage(url) ? 'Handshell is open. Sign in its window.' : `Open this private link in Chrome: ${url}`,
+    systemMessage: openPage(url) ? 'Handshell ASL is open. Sign in its window.' : `Open this private link in Chrome: ${url}`,
     hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: `${INTRO}\n\n${INTRO_ONLY}` },
   })
 }
@@ -63,14 +63,14 @@ function leaveOthers() {
   const window = currentWindow()
   const left = others.filter(other => window && runs.get(other)?.window.pid === window.pid)
   for (const other of left) runs.remove(other)
-  if (left.length) reply({ systemMessage: 'Handshell was connected to your last conversation, and is now closed. Type $handshell to use it here.' })
+  if (left.length) reply({ systemMessage: 'Handshell ASL was connected to your last conversation, and is now closed. Type $handshell to use it here.' })
 }
 
 function prompt() {
   const command = COMMAND.exec(input.prompt)
   if (command?.[1]) {
     runs.remove(session)
-    return refuse('Handshell is disconnected.')
+    return refuse('Handshell ASL is disconnected.')
   }
   if (isMarked(input.prompt)) {
     // This one came from the bridge, not from the keyboard.

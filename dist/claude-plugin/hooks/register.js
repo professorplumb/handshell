@@ -20,7 +20,7 @@ var MIX_UPS = [
   ["stimulate", "to prompt"],
   ["station", "a system"]
 ];
-var OPENING = "Handshell is ready to translate ASL signing into English text.";
+var OPENING = "Handshell ASL is ready to translate ASL signing into English text.";
 var RULES = `${OPENING} Messages marked "[Signed in ASL]" are machine translations of signing. They often read as fluent English and are still wrong, so work out the intent from the conversation and project before taking the words literally.
 
 The person signs in ASL, a full language with its own grammar. Treat them as a fully capable communicator: odd or brief wording comes from the translation, not from them. Read each message as a whole, because a phrase may stand for one idea: "machines work with no people" may mean automation.
@@ -111,7 +111,7 @@ async function poll($) {
     }
   } catch {
     current.failures += 1;
-    if (link === current && current.failures === 3) $.ui.status("reconnecting to Handshell...");
+    if (link === current && current.failures === 3) $.ui.status("reconnecting to Handshell ASL...");
   } finally {
     current.isPolling = false;
   }
@@ -139,7 +139,7 @@ function register(on, options) {
   on("command.run", { command: "handshell" }, async ($, e) => {
     await disconnect($);
     if (e.args.trim() === "stop") {
-      return { text: "Handshell is disconnected." };
+      return { text: "Handshell ASL is disconnected." };
     }
     link = { server, token: newToken(), lastId: 0, isPolling: false, failures: 0 };
     const url = pageUrl(server, link.token, "claude");

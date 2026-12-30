@@ -76,7 +76,7 @@ async function poll($: EngineInterface) {
     }
   } catch {
     current.failures += 1
-    if (link === current && current.failures === 3) $.ui.status('reconnecting to Handshell...')
+    if (link === current && current.failures === 3) $.ui.status('reconnecting to Handshell ASL...')
   } finally {
     current.isPolling = false
   }
@@ -110,7 +110,7 @@ export function register(on: Parameters<Register>[0], options: Parameters<Regist
   on('command.run', { command: 'handshell' }, async ($, e) => {
     await disconnect($)
     if (e.args.trim() === 'stop') {
-      return { text: 'Handshell is disconnected.' }
+      return { text: 'Handshell ASL is disconnected.' }
     }
     link = { server, token: newToken(), lastId: 0, isPolling: false, failures: 0 }
     const url = pageUrl(server, link.token, 'claude')

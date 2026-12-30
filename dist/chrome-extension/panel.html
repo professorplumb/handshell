@@ -2,19 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Handshell</title>
+  <title>Handshell ASL</title>
   <link rel="stylesheet" href="panel.css">
   <script type="module" src="panel.js"></script>
 </head>
 <body>
   <header>
-    <h1>Handshell</h1>
+    <h1><img src="icon.svg" alt="">Handshell ASL</h1>
     <button id="help" class="help" popovertarget="guide">How to use</button>
     <p id="site" class="link on"></p>
   </header>
 
   <section id="guide" class="guide" popover aria-labelledby="guide-title">
-    <h2 id="guide-title">How to use Handshell</h2>
+    <h2 id="guide-title">How to use Handshell ASL</h2>
     <ol>
       <li>Turn on the camera, then signing.</li>
       <li>Sign your message, then lower your hands.</li>
@@ -37,7 +37,7 @@
   <main>
     <section id="setup" hidden>
       <h2>Sign to your AI agent in ASL</h2>
-      <p>Handshell turns your signing into English. You check it before it's sent.</p>
+      <p>Handshell ASL turns your signing into English. You check it before it's sent.</p>
       <p id="setup-message" class="message" role="alert"></p>
       <form id="invite-form">
         <label for="invite">I have an invite code</label>
@@ -88,11 +88,11 @@
 
       <div class="actions">
         <p id="tip" class="tip"></p>
-        <div id="review" class="gestures" hidden>
+        <div id="review" class="gestures" role="group" aria-label="Gestures" hidden>
+          <button id="send" class="primary"><i aria-hidden="true">👍</i><b>Send</b></button>
           <button id="cancel"><i aria-hidden="true">👎</i><b>Cancel</b></button>
           <button id="edit"><i aria-hidden="true">☝️</i><b>Edit</b></button>
           <button id="add"><i aria-hidden="true">✋</i><b>Add more</b></button>
-          <button id="send" class="primary"><i aria-hidden="true">👍</i><b>Send</b></button>
         </div>
       </div>
 
@@ -115,7 +115,7 @@
         <div class="table">
           <label for="auto-send">Send messages automatically</label>
           <input id="auto-send" type="checkbox" role="switch" class="switch">
-          <p class="note">Handshell also presses Send in the chat. Check the site's rules on automated use first.</p>
+          <p class="note">Handshell ASL also presses Send in the chat. Check the site's rules on automated use first.</p>
           <label for="pause">Wait after you stop signing before the countdown starts</label>
           <select id="pause">
             <option value="0">Short</option>
@@ -145,6 +145,6 @@
     </section>
   </main>
 
-  <footer>While signing is on, live video goes to Sign-Speak for translation. Handshell never saves video.</footer>
+  <footer>While signing is on, live video goes to Sign-Speak for translation. Handshell ASL never saves video.</footer>
 </body>
 </html>

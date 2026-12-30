@@ -4031,7 +4031,7 @@ var MIX_UPS = [
   ["stimulate", "to prompt"],
   ["station", "a system"]
 ];
-var OPENING = "Handshell is ready to translate ASL signing into English text.";
+var OPENING = "Handshell ASL is ready to translate ASL signing into English text.";
 var RULES = `${OPENING} Messages marked "[Signed in ASL]" are machine translations of signing. They often read as fluent English and are still wrong, so work out the intent from the conversation and project before taking the words literally.
 
 The person signs in ASL, a full language with its own grammar. Treat them as a fully capable communicator: odd or brief wording comes from the translation, not from them. Read each message as a whole, because a phrase may stand for one idea: "machines work with no people" may mean automation.
@@ -4062,7 +4062,7 @@ var REASONS = {
   invalid_invite: "That invite code is not right. Check it and try again.",
   invites_unavailable: "Invite codes are not set up on this server yet.",
   too_many_attempts: "Too many sessions started. Wait a while, then try again.",
-  server_unreachable: "Handshell could not reach its server. Check your internet connection, then try again.",
+  server_unreachable: "Handshell ASL could not reach its server. Check your internet connection, then try again.",
   network_failed: "The network request failed. Check your internet connection, then try again.",
   no_access: "Enter your invite code or API key to continue.",
   invalid_api_key: "Sign-Speak did not accept that API key. Check that you copied all of it.",
@@ -4076,7 +4076,7 @@ var REASONS = {
   overloaded: BUSY,
   connection_lost: "The connection to Sign-Speak was lost. Turn signing on to reconnect.",
   idle: "Signing turned off after 5 minutes without any signing.",
-  connect_timeout: "Handshell could not connect to Sign-Speak after several tries. It may not be answering right now. Wait a minute, then turn signing on again. If that does not help, check your internet connection.",
+  connect_timeout: "Handshell ASL could not connect to Sign-Speak after several tries. It may not be answering right now. Wait a minute, then turn signing on again. If that does not help, check your internet connection.",
   camera_timeout: "The camera is not sending any video. Close other apps that use it, then try again.",
   camera_lost: "The camera was disconnected.",
   NotAllowedError: "Camera access is blocked. Allow it in your browser settings, then try again.",
@@ -5091,7 +5091,7 @@ var STEPS = {
   connect: "Connecting to Sign-Speak..."
 };
 var SLOW_MS = 5e3;
-var SLOW_SERVER = "The Handshell server may be waking up. This can take a minute.";
+var SLOW_SERVER = "The Handshell ASL server may be waking up. This can take a minute.";
 var SLOW_SIGN_SPEAK = "Sign-Speak is taking longer than usual to answer.";
 function remember(select, name, fallback) {
   select.value = localStorage.getItem(name) ?? fallback;
@@ -5163,7 +5163,7 @@ function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = 
   app2.subscribe(({ state }) => {
     $4("camera").dataset.state = state;
     $4("text").classList.toggle("off", !isSigningOn(state));
-    document.title = `${isConnected(state) ? "Signing ON" : "Signing off"} - Handshell`;
+    document.title = `${isConnected(state) ? "Signing ON" : "Signing off"} - Handshell ASL`;
   });
   let hasUnfinished = false;
   app2.subscribe(({ state, previous, event }) => {
@@ -5298,7 +5298,7 @@ var resume = null;
 function explainCamera(event, previous) {
   if (event.reason !== "NotAllowedError") return void 0;
   if (permission.state === "denied") {
-    return `Camera access is blocked. Right-click the Handshell icon in Chrome's toolbar, choose "View web permissions", and allow the camera.`;
+    return `Camera access is blocked. Right-click the Handshell ASL icon in Chrome's toolbar, choose "View web permissions", and allow the camera.`;
   }
   resume = isSigningOn(previous) ? "hand" : "camera";
   void chrome.tabs.create({ url: "permission.html", openerTabId: tabId });
@@ -5337,7 +5337,7 @@ permission.addEventListener("change", followVisibility);
 var PAGE_ERRORS = {
   unsupported_page: "This page isn't a supported chat.",
   reload_page: "Reload the chat page, then try again.",
-  no_chat_box: "Handshell couldn't find the chat box on this page.",
+  no_chat_box: "Handshell ASL couldn't find the chat box on this page.",
   not_inserted: "The text may not have gone in correctly. Check the chat box."
 };
 var askPage = (type, data) => ask(type, data).catch((error) => {
@@ -5359,7 +5359,7 @@ showAutoSend();
 var NOT_SENT = {
   busy: "The assistant is still answering. Press Send in the chat when it is done.",
   had_text: "The chat box already had text, so nothing was sent. Check it, then press Send there.",
-  not_sent: "Handshell couldn't press Send. Press it in the chat."
+  not_sent: "Handshell ASL couldn't press Send. Press it in the chat."
 };
 async function putInChat(type, name, data = {}) {
   await refresh();

@@ -19,7 +19,7 @@ const STYLE = `
   }
   button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
   button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
-  svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 `
 
 function create(onPress) {
@@ -31,7 +31,7 @@ function create(onPress) {
   root.adoptedStyleSheets = [sheet]
   const button = document.createElement('button')
   button.type = 'button'
-  button.title = 'Sign with Handshell'
+  button.title = 'Sign with Handshell ASL'
   button.setAttribute('aria-label', button.title)
   button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${HANDSHELL_ICON}</svg>`
   button.addEventListener('click', event => {
@@ -122,7 +122,8 @@ function copyLook({ host, svg }, neighbor) {
     borderRadius: isSquare(neighbor) ? getComputedStyle(neighbor).borderRadius : '8px',
     color: iconColor(icon, neighbor),
   })
-  svg.style.width = svg.style.height = `${size}px`
+  // Two hands need a little more room than most icons.
+  svg.style.width = svg.style.height = `${size + 4}px`
 }
 
 const fits = (inner, outer) => inner.left >= outer.left - 1 && inner.right <= outer.right + 1

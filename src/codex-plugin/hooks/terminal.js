@@ -1,7 +1,7 @@
 /**
  * Finds the Codex window the person is using. Codex keeps conversations running
  * in the background after its window closes, and would act on messages nobody
- * can see. So Handshell only delivers while that window is open.
+ * can see. So Handshell ASL only delivers while that window is open.
  */
 import { execFileSync } from 'node:child_process'
 import { statSync } from 'node:fs'

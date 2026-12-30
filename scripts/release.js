@@ -37,7 +37,7 @@ try {
   run('zip', ['-qrX', `${NAME}.zip`, NAME, '-x', '*.DS_Store'], { cwd: temp })
   console.log(run('gh', [
     'release', 'create', tag, join(temp, `${NAME}.zip`),
-    '--target', commit, '--title', `Handshell ${version}`,
+    '--target', commit, '--title', `Handshell ASL ${version}`,
     '--notes-file', join(ROOT, 'scripts/release-notes.md'),
   ]))
 } finally {

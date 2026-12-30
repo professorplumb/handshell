@@ -7,7 +7,7 @@
     ["stimulate", "to prompt"],
     ["station", "a system"]
   ];
-  var OPENING = "Handshell is ready to translate ASL signing into English text.";
+  var OPENING = "Handshell ASL is ready to translate ASL signing into English text.";
   var RULES = `${OPENING} Messages marked "[Signed in ASL]" are machine translations of signing. They often read as fluent English and are still wrong, so work out the intent from the conversation and project before taking the words literally.
 
 The person signs in ASL, a full language with its own grammar. Treat them as a fully capable communicator: odd or brief wording comes from the translation, not from them. Read each message as a whole, because a phrase may stand for one idea: "machines work with no people" may mean automation.
@@ -125,7 +125,7 @@ How to respond:
   ].filter(Boolean).join(" "), isSending);
 
   // src/common/icons.js
-  var HANDSHELL_ICON = '<circle cx="7" cy="14" r="4"/><path d="M10 11 9.5 4.5a1.5 1.5 0 0 1 3-.3L13.2 10l1.3-6.200a1.5 1.5 0 0 1 3 .6L16.200 11l1.900-3.700a1.5 1.5 0 0 1 2.700 1.300L18 15c-.8 3-2.500 6-6 6-2.300 0-3.500-1-4.500-3"/>';
+  var HANDSHELL_ICON = '<path d="M9.60 2.16 L12.48 7.20 C13.82 9.98 12 12.91 8.64 12.91 L3.17 13.15 A0.77 0.77 0 0 1 2.93 11.62 L5.95 10.75 L1.58 8.54 A0.77 0.77 0 0 1 2.06 7.10 L5.66 8.26 L2.35 5.33 A0.77 0.77 0 0 1 3.36 4.13 L7.20 6.67 L4.94 3.12 A0.77 0.77 0 0 1 6.29 2.30 L9.17 5.71 L8.02 2.59 A0.82 0.82 0 0 1 9.60 2.16 Z"/><path d="M10.03 14.78 L10.85 18.48 C11.42 21.02 13.44 22.13 15.60 22.13 C17.04 22.13 18 21.50 18.82 20.69 L22.75 16.85 A0.77 0.77 0 0 0 21.89 15.60 L19.20 16.94 L22.18 13.30 A0.82 0.82 0 0 0 20.88 12.24 L17.86 15.36 L19.97 11.33 A0.82 0.82 0 0 0 18.53 10.51 L15.79 14.40 L16.66 10.94 A0.82 0.82 0 0 0 15.07 10.51 L12.72 15.89 L11.52 14.35 A0.82 0.82 0 0 0 10.03 14.78 Z"/><path d="M13.44 3.41 Q18.82 3.98 20.21 8.64M14.02 5.66 Q17.14 6.29 18.10 8.78M2.02 15.02 Q3.26 19.68 7.92 20.40M4.08 15.02 Q5.18 17.76 8.26 18.29"/>';
 
   // src/chrome-extension/open-button.js
   var TAG = "handshell-button";
@@ -138,7 +138,7 @@ How to respond:
   }
   button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
   button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
-  svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 `;
   function create(onPress) {
     const host = document.createElement(TAG);
@@ -148,7 +148,7 @@ How to respond:
     root.adoptedStyleSheets = [sheet];
     const button = document.createElement("button");
     button.type = "button";
-    button.title = "Sign with Handshell";
+    button.title = "Sign with Handshell ASL";
     button.setAttribute("aria-label", button.title);
     button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${HANDSHELL_ICON}</svg>`;
     button.addEventListener("click", (event) => {
@@ -225,7 +225,7 @@ How to respond:
       borderRadius: isSquare(neighbor) ? getComputedStyle(neighbor).borderRadius : "8px",
       color: iconColor(icon, neighbor)
     });
-    svg.style.width = svg.style.height = `${size}px`;
+    svg.style.width = svg.style.height = `${size + 4}px`;
   }
   var fits = (inner, outer) => inner.left >= outer.left - 1 && inner.right <= outer.right + 1;
   var overlaps = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;

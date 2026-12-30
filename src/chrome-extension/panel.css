@@ -1,6 +1,6 @@
 @import '../common/style.css';
 
-/* The note that explains Handshell to the assistant, on one line until it's opened. */
+/* The note that explains Handshell ASL to the assistant, on one line until it's opened. */
 .card { padding: 8px 12px; margin-bottom: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
 .card p { margin: 0; }
 .card .line { display: flex; align-items: center; gap: 8px; }

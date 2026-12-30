@@ -10,7 +10,7 @@ export const MIX_UPS = [
   ['station', 'a system'],
 ]
 
-const OPENING = 'Handshell is ready to translate ASL signing into English text.'
+const OPENING = 'Handshell ASL is ready to translate ASL signing into English text.'
 
 // Written for a model, so it is short. The examples are real mistakes from testing.
 const RULES = `${OPENING} Messages marked "[Signed in ASL]" are machine translations of signing. They often read as fluent English and are still wrong, so work out the intent from the conversation and project before taking the words literally.

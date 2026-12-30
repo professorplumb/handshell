@@ -32,7 +32,7 @@ const STEPS = {
 }
 const SLOW_MS = 5000
 // Only our own server sleeps. With a person's own key, it isn't used at all.
-const SLOW_SERVER = 'The Handshell server may be waking up. This can take a minute.'
+const SLOW_SERVER = 'The Handshell ASL server may be waking up. This can take a minute.'
 const SLOW_SIGN_SPEAK = 'Sign-Speak is taking longer than usual to answer.'
 
 /** A setting that is remembered on this computer. */
@@ -116,7 +116,7 @@ export function startStudio({ mint, usesKey, onAccessProblem, explainFirst = () 
   app.subscribe(({ state }) => {
     $('camera').dataset.state = state
     $('text').classList.toggle('off', !isSigningOn(state))
-    document.title = `${isConnected(state) ? 'Signing ON' : 'Signing off'} - Handshell`
+    document.title = `${isConnected(state) ? 'Signing ON' : 'Signing off'} - Handshell ASL`
   })
 
   let hasUnfinished = false

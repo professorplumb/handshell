@@ -41,13 +41,14 @@ body {
   background: var(--bg); color: var(--text);
   font: 17px/1.45 system-ui, sans-serif;
 }
-header { display: flex; align-items: center; gap: 12px; }
-h1 { font-size: 21px; margin: 0; }
+header { display: flex; align-items: center; gap: 10px; }
+h1 { display: flex; align-items: center; gap: 8px; font-size: 19px; line-height: 1.1; margin: 0; white-space: nowrap; }
+h1 img { width: 28px; height: 28px; }
 h2 { font-size: 18px; margin: 20px 0 8px; }
 p { margin: 8px 0; }
 a { color: inherit; }
 .link, .note, footer { color: var(--soft); font-size: 14px; }
-.link { margin: 0 0 0 auto; text-align: right; }
+.link { margin: 0 0 0 auto; text-align: right; line-height: 1.2; }
 .link.on { color: var(--live); }
 .link.off { color: var(--accent); }
 p.or { text-align: center; color: var(--soft); }
@@ -128,18 +129,25 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .actions { height: 72px; margin-top: 10px; display: grid; }
 .tip { margin: 0; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--soft); font-size: 15px; }
 .tip svg { flex: 0 0 40px; height: 20px; stroke-width: 3; }
-.gestures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+/* A reference for the hands. It can be clicked too, but shouldn't look as if it must be. */
+.gestures {
+  display: grid; grid-template-columns: repeat(2, 1fr); padding: 3px 6px;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); border-radius: 10px;
+}
 .gestures button {
   --hold: 0;
-  position: relative; overflow: hidden; padding: 4px; display: grid; place-content: center; justify-items: center;
-  border-radius: 10px; font-size: 14px; line-height: 1.2; white-space: nowrap;
+  display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 6px;
+  color: var(--text); font-size: 16px; line-height: 1; white-space: nowrap;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent) calc(var(--hold) * 100%), transparent 0);
 }
-.gestures i { font-style: normal; font-size: 27px; }
+.gestures b { font-weight: 500; }
+.gestures i { font-style: normal; font-size: 21px; }
+.gestures button.held { background: var(--accent); color: var(--on-accent); }
+/* If hands can't be read, these are ordinary buttons. */
+.gestures.no-gestures { grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0; border: 0; }
+.gestures.no-gestures button { justify-content: center; padding: 4px; font-size: 14px; background: var(--panel); border: 1px solid var(--line); }
+.gestures.no-gestures button.primary { background: var(--action); color: var(--on-action); }
 .gestures.no-gestures i { display: none; }
-.gestures button::after {
-  content: ""; position: absolute; left: 0; bottom: 0; height: 7px; width: calc(var(--hold) * 100%); background: var(--accent);
-}
-.gestures button.held { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .toggle { display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; border-radius: 24px; padding: 0 12px; }
@@ -158,7 +166,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .message:empty { display: none; }
 
 /* ---- How to use ---- */
-.help { padding: 4px 12px; border-radius: 99px; font-size: 14px; color: var(--action); border-color: var(--action); background: none; }
+.help { flex: none; padding: 4px 11px; border-radius: 99px; font-size: 14px; color: var(--action); border-color: var(--action); background: none; }
 @media (prefers-color-scheme: dark) { .help { color: var(--review); border-color: var(--review); } }
 .guide {
   inset: 58px 12px auto; margin: 0 auto; max-width: 480px; max-height: calc(100vh - 70px); overflow: auto; padding: 4px 18px 18px;

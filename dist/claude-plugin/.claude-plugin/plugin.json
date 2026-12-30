@@ -4,8 +4,8 @@
   "userConfig": {
     "server": {
       "type": "string",
-      "title": "Handshell server",
-      "description": "Address of the Handshell web app",
+      "title": "Handshell ASL server",
+      "description": "Address of the Handshell ASL web app",
       "default": "https://handshell.onrender.com"
     }
   }
