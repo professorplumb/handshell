@@ -69,7 +69,7 @@ export function startStudio({ mint, usesKey, onAccessProblem, explainFirst = () 
   remember($('pause'), 'pause', '1000')
 
   const camera = new Camera(app, $('video'))
-  const guide = showHands(app, $('camera'))
+  const guide = showHands(app)
   const hands = new Hands(app, $('video'), {
     log: detail => record('hands', detail),
     onHold: guide.hold,
@@ -90,6 +90,8 @@ export function startStudio({ mint, usesKey, onAccessProblem, explainFirst = () 
     toggleButton(app, { id: 'camera-button', icon: 'camera', name: 'Camera', press: 'camera', isOn: isCameraOn }),
     toggleButton(app, { id: 'hand-button', icon: 'hand', name: 'Signing', press: 'hand', isOn: isSigningOn }),
   )
+
+  $('start-camera').onclick = () => app.dispatch('camera')
 
   let slow
   let isNoticeShown = false
@@ -150,6 +152,10 @@ export function startSetup({ useInvite, useKey, forget, turnOff }) {
   const show = (hasAccess, message = '') => {
     $('setup').hidden = hasAccess
     $('studio').hidden = !hasAccess
+    if (hasAccess && !localStorage.getItem('guide-seen')) {
+      localStorage.setItem('guide-seen', 'yes')
+      $('guide').showPopover()
+    }
     $('setup-message').textContent = message
   }
   const onSubmit = (form, input, use, slowNotice) => {

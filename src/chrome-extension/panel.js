@@ -87,7 +87,7 @@ let lastButton
 const isSending = () => $('auto-send').checked
 $('auto-send').checked = localStorage.getItem('auto-send') === 'yes'
 function showAutoSend() {
-  $('send').textContent = isSending() ? 'Send now' : 'Add now'
+  $('send').querySelector('b').textContent = isSending() ? 'Send' : 'Put in chat'
   $('add-intro').textContent = isSending() ? 'Send to chat' : 'Put in chat'
 }
 $('auto-send').onchange = () => {
@@ -109,17 +109,22 @@ async function putInChat(type, name, data = {}) {
   record('chat', { type, state: isSent ? 'sent' : notSent ?? 'added' })
   say(isSent ? `${name} was sent.` : NOT_SENT[notSent] ?? `${name} is in the chat box. Press Send there when you are ready.`)
   void refresh()
+  return isSent ? 'Sent' : notSent ? 'Check the chat' : 'In the chat box'
 }
 
 startReviewBox({
   app,
   hands,
   say,
-  action: () => (isSending() ? 'Sending' : 'Adding to the chat'),
+  action: () => (isSending() ? 'Sending' : 'Adding to chat'),
   send: text => putInChat('addSigned', 'Your message', { text }),
 })
 
 $('intro').value = INTRO_LINE
+$('view-intro').onclick = () => {
+  $('intro-more').hidden = !$('intro-more').hidden
+  $('view-intro').setAttribute('aria-expanded', !$('intro-more').hidden)
+}
 $('close-intro').onclick = () => {
   introduced.add()
   $('intro-card').hidden = true
@@ -132,7 +137,7 @@ async function refresh() {
   const site = siteFor(url)
   if (!site) return
   introduced.follow(url)
-  $('site').textContent = `Sending to: ${site.name}`
+  $('site').textContent = `To: ${site.name}`
   document.querySelectorAll('.agent').forEach(e => { e.textContent = site.name })
   const page = await ask('look').catch(() => ({}))
   // In the box doesn't count for good: the person may still delete it.

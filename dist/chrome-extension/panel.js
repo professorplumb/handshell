@@ -4114,7 +4114,7 @@ var Review = class {
   #timer = null;
   #sentTimer = null;
   #endsAt = 0;
-  constructor({ app: app2, seconds = 3, onChange = () => {
+  constructor({ app: app2, seconds = 10, onChange = () => {
   }, onSend = () => {
   } }) {
     Object.assign(this, { seconds, onChange, onSend });
@@ -4126,6 +4126,7 @@ var Review = class {
     if (event.type === "signs") this.live = event.text || this.live;
     if (event.type === "phrase" || event.type === "translated") this.#add(event.text, event.live);
     if (event.type === "edit") this.#isEdit = true;
+    if (event.type === "edit" || event.type === "add") this.isHeld = false;
     if (state !== "reading") this.live = "";
     if (state !== "reviewing") this.#stop();
     else if (!this.text) return this.#app.dispatch("reviewed");
@@ -4165,6 +4166,12 @@ var Review = class {
   #stop() {
     clearTimeout(this.#timer);
     this.#timer = null;
+  }
+  /** A new length starts the countdown again. */
+  setSeconds(seconds) {
+    this.seconds = seconds;
+    if (this.phase === "countdown") this.#start();
+    this.onChange(this);
   }
   /** Always from the full time. */
   #start() {
@@ -4222,6 +4229,102 @@ var Review = class {
     this.onChange(this);
   }
 };
+
+// src/common/review-box.js
+var $ = (id) => document.getElementById(id);
+var DONE_MS = 1500;
+var DEFAULT_SECONDS = 10;
+function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeOther, send }) {
+  let done = "";
+  let doneTimer;
+  function lowerHand() {
+    if (hands2.held?.progress !== 1 || hands2.held.target === "hand") return "Paused while your hand is up";
+    const [picture, name] = $(hands2.held.target).children;
+    return `${picture.textContent} ${name.textContent}: lower your hand`;
+  }
+  const NOTES = {
+    countdown: (left) => `${action()} in ${left}`,
+    raised: lowerHand,
+    editing: () => app2.state === "listening" ? "Sign your correction" : "",
+    waiting: () => ({ reviewing: "Paused. Choose what to do.", listening: "Ready. Sign more." })[app2.state] ?? "",
+    sent: () => `${action()}...`
+  };
+  function draw(review2) {
+    const { phase, shown, left, seconds } = review2;
+    if ($("text").value !== shown) {
+      $("text").value = shown;
+      $("text").scrollTop = $("text").scrollHeight;
+    }
+    $("text").readOnly = phase === "reading";
+    $("review").hidden = !(phase in NOTES);
+    $("tip").hidden = phase in NOTES;
+    $("cancel").disabled = $("send").disabled = phase === "sent";
+    $("edit").disabled = $("add").disabled = app2.state !== "reviewing";
+    $("strip").style.setProperty("--left", phase === "countdown" ? left / seconds : 1);
+    $("other").hidden = !describeOther || !review2.other || phase === "reading";
+    $("other").textContent = describeOther?.(review2.other) ?? "";
+    const note = NOTES[phase]?.(Math.ceil(left)) ?? (phase === "idle" ? done : "");
+    if ($("countdown").textContent !== note) $("countdown").textContent = note;
+  }
+  const review = new Review({
+    app: app2,
+    seconds: Number(localStorage.getItem("seconds") ?? DEFAULT_SECONDS),
+    onChange: draw,
+    onSend: deliver
+  });
+  hands2.onHeld = () => {
+    if (review.phase === "raised") draw(review);
+  };
+  async function deliver(text, other) {
+    say2("");
+    try {
+      done = `✓ ${await send(text, other)}`;
+      clearTimeout(doneTimer);
+      doneTimer = setTimeout(() => {
+        done = "";
+        draw(review);
+      }, DONE_MS);
+      draw(review);
+    } catch (error) {
+      review.edit([text, review.text].filter(Boolean).join(" "));
+      say2(error.message);
+    }
+  }
+  $("text").onfocus = () => {
+    if (app2.state === "reviewing") review.hold();
+  };
+  $("text").oninput = () => review.edit($("text").value);
+  for (const button of $("review").children) {
+    button.onpointerdown = () => review.hold();
+    button.onkeydown = (e2) => {
+      if (e2.key === " ") review.hold();
+    };
+  }
+  const cancel = () => {
+    review.cancel();
+    say2("Message canceled.");
+  };
+  const sendNow = () => review.send();
+  $("cancel").onclick = cancel;
+  $("send").onclick = sendNow;
+  $("edit").onclick = () => app2.dispatch("edit");
+  $("add").onclick = () => app2.dispatch("add");
+  Object.assign(hands2.commands, { cancel, send: sendNow });
+  $("review-setting").hidden = false;
+  const showSeconds = () => {
+    $("seconds-value").textContent = `${review.seconds} seconds`;
+  };
+  $("seconds").value = String(review.seconds);
+  $("seconds").oninput = () => {
+    review.setSeconds(Number($("seconds").value));
+    localStorage.setItem("seconds", $("seconds").value);
+    showSeconds();
+  };
+  showSeconds();
+  document.addEventListener("keydown", (e2) => {
+    if (e2.key === "Escape" && !$("review").hidden) $("cancel").click();
+  });
+}
 
 // src/common/state.js
 var whileSigningIsOn = {
@@ -4283,75 +4386,6 @@ var App = class {
   }
 };
 
-// src/common/review-box.js
-var $ = (id) => document.getElementById(id);
-function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeOther, send }) {
-  const NOTES = {
-    countdown: (left) => `${action()} in ${left}. ${hands2.isWorking ? "Raise a hand" : "Sign again"} to add more.`,
-    raised: () => "Paused. Lower your hands to continue.",
-    editing: () => "Sign your correction.",
-    waiting: () => isConnected(app2.state) ? "Paused. Send it, or sign to add more." : "Paused. Continue when you are ready.",
-    sent: () => `${action()}...`
-  };
-  function draw(review2) {
-    const { phase, shown, left, seconds } = review2;
-    if ($("text").value !== shown) {
-      $("text").value = shown;
-      $("text").scrollTop = $("text").scrollHeight;
-    }
-    $("text").readOnly = phase === "reading";
-    $("review").hidden = !(phase in NOTES);
-    $("cancel").disabled = $("send").disabled = phase === "sent";
-    $("bar").value = phase === "countdown" ? left / seconds : 0;
-    $("other").hidden = !describeOther || !review2.other || phase === "reading";
-    $("other").textContent = describeOther?.(review2.other) ?? "";
-    const note = NOTES[phase]?.(Math.ceil(left)) ?? "";
-    if ($("countdown").textContent !== note) $("countdown").textContent = note;
-  }
-  const review = new Review({
-    app: app2,
-    seconds: Number(localStorage.getItem("seconds") ?? 3),
-    onChange: draw,
-    onSend: deliver
-  });
-  async function deliver(text, other) {
-    say2(`${action()}...`);
-    try {
-      await send(text, other);
-    } catch (error) {
-      review.edit([text, review.text].filter(Boolean).join(" "));
-      say2(error.message);
-    }
-  }
-  $("text").onfocus = () => {
-    if (app2.state === "reviewing") review.hold();
-  };
-  $("text").oninput = () => review.edit($("text").value);
-  for (const button of [$("cancel"), $("send")]) {
-    button.onpointerdown = () => review.hold();
-    button.onkeydown = (e2) => {
-      if (e2.key === " ") review.hold();
-    };
-  }
-  const cancel = () => {
-    review.cancel();
-    say2("Message canceled.");
-  };
-  const sendNow = () => review.send();
-  $("cancel").onclick = cancel;
-  $("send").onclick = sendNow;
-  Object.assign(hands2.commands, { cancel, send: sendNow });
-  $("review-setting").hidden = false;
-  $("seconds").value = String(review.seconds);
-  $("seconds").onchange = () => {
-    review.seconds = Number($("seconds").value);
-    localStorage.setItem("seconds", $("seconds").value);
-  };
-  document.addEventListener("keydown", (e2) => {
-    if (e2.key === "Escape" && !$("review").hidden) $("cancel").click();
-  });
-}
-
 // src/common/button.js
 var ICONS = {
   camera: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
@@ -4359,20 +4393,16 @@ var ICONS = {
 };
 var icon = (name, more = "") => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}${more}</svg>`;
 function toggleButton(app2, { id, icon: picture, name, press, isOn }) {
-  const element = document.createElement("div");
-  element.className = "toggle";
-  element.innerHTML = `
-    <button id="${id}" aria-labelledby="${id}-label">
-      ${icon(picture, '<path class="slash" d="M2 2l20 20"/>')}
-    </button>
-    <span id="${id}-label"></span>`;
-  const button = element.querySelector("button");
+  const button = document.createElement("button");
+  button.id = id;
+  button.className = "toggle";
+  button.innerHTML = `${icon(picture, '<path class="slash" d="M2 2l20 20"/>')}<span></span>`;
   button.onclick = () => app2.dispatch(press);
   app2.subscribe(({ state }) => {
     button.setAttribute("aria-pressed", isOn(state));
-    element.querySelector("span").textContent = `${name} ${isOn(state) ? "on" : "off"}`;
+    button.querySelector("span").textContent = `${name} ${isOn(state) ? "on" : "off"}`;
   });
-  return element;
+  return button;
 }
 
 // src/common/camera.js
@@ -4445,15 +4475,21 @@ var Camera = class {
 // src/common/hand-reader.js
 var SHAPES = { Thumb_Up: "send", Thumb_Down: "cancel", Pointing_Up: "edit" };
 var CORNER = { width: 0.16, height: 0.2 };
-var CORNER_MS = 700;
+var QUIET_MS = 300;
+var CORNER_MS = 1e3;
 var GESTURE_MS = 500;
 var GONE_MS = 350;
 var MIN_SCORE = 0.6;
 var RAISED_ABOVE = 0.65;
-var sideOf = ({ tip }) => {
-  if (tip.y >= CORNER.height) return null;
-  return tip.x < CORNER.width ? "left" : tip.x > 1 - CORNER.width ? "right" : null;
+var sideOf = ({ isPointing: isPointing2, tip }, reach = 1) => {
+  if (!isPointing2 || tip.y >= CORNER.height * reach) return null;
+  return tip.x < CORNER.width * reach ? "left" : tip.x > 1 - CORNER.width * reach ? "right" : null;
 };
+function isPointing(points, aspect) {
+  const fromWrist = (i2) => Math.hypot((points[i2].x - points[0].x) * aspect, points[i2].y - points[0].y);
+  const isOut = (tip) => fromWrist(tip) > fromWrist(tip - 2) * 1.1;
+  return isOut(8) && ![12, 16, 20].some(isOut);
+}
 var needed = (target) => target === "hand" ? CORNER_MS : GESTURE_MS;
 var HandReader = class {
   #hold = null;
@@ -4474,11 +4510,11 @@ var HandReader = class {
   } }) {
     Object.assign(this, { onCommand, onRaised, onHold });
   }
-  /** @param hands [{ shape, score, tip: { x, y }, palm: { x, y } }] */
+  /** @param hands [{ shape, score, isPointing, tip: { x, y }, palm: { x, y } }] */
   see(now, hands2, isReviewing) {
     const isNew = isReviewing !== this.#isReviewing;
     this.#isReviewing = isReviewing;
-    const side = hands2.map(sideOf).find(Boolean);
+    const side = hands2.map((hand) => sideOf(hand)).find(Boolean);
     let target = side ? "hand" : null;
     if (!target && isReviewing) {
       const hand = hands2.find(({ shape, score }) => SHAPES[shape] && score >= MIN_SCORE);
@@ -4501,8 +4537,12 @@ var HandReader = class {
     this.onHold(this.#hold && {
       target: this.#hold.target,
       side: this.#hold.side,
-      progress: Math.min(1, (this.#hold.seen - this.#hold.since) / needed(this.#hold.target))
-    });
+      progress: this.#progress(this.#hold)
+    }, hands2.map((hand) => sideOf(hand, 2)).find(Boolean));
+  }
+  #progress({ target, since, seen }) {
+    const quiet = target === "hand" ? QUIET_MS : 0;
+    return Math.min(1, Math.max(0, seen - since - quiet) / (needed(target) - quiet));
   }
   /** A command stops the clock too, however low the hand is. */
   #watchRaised(now, hands2, target) {
@@ -4553,7 +4593,8 @@ async function loadDetector() {
   );
 }
 var mirror = ({ x: x2, y: y2 }) => ({ x: 1 - x2, y: y2 });
-var describe = ({ landmarks, gestures }) => landmarks.map((points, i2) => ({
+var describe = ({ landmarks, gestures }, aspect) => landmarks.map((points, i2) => ({
+  isPointing: isPointing(points, aspect),
   shape: gestures[i2]?.[0]?.categoryName,
   score: gestures[i2]?.[0]?.score ?? 0,
   tip: mirror(points[INDEX_TIP]),
@@ -4562,8 +4603,13 @@ var describe = ({ landmarks, gestures }) => landmarks.map((points, i2) => ({
 var Hands = class {
   /** False until the detector has loaded, and for good if it can't. */
   isWorking = false;
+  /** The gesture being held: { target, side, progress }. */
+  held = null;
   /** What to do for 'send' and 'cancel'. Whoever shows the message sets this. */
   commands = {};
+  /** Called whenever `held` may have changed. */
+  onHeld = () => {
+  };
   #app;
   #video;
   #log;
@@ -4571,7 +4617,6 @@ var Hands = class {
   #reader;
   #loading = null;
   #timer = null;
-  #held = null;
   constructor(app2, video, { log, onHold, onWorking, load = loadDetector }) {
     this.#app = app2;
     this.#video = video;
@@ -4579,10 +4624,11 @@ var Hands = class {
     this.#load = load;
     this.onWorking = onWorking;
     this.#reader = new HandReader({
-      onHold: (hold) => {
-        if (hold?.target !== this.#held) log({ type: "holding", state: hold?.target ?? "nothing" });
-        this.#held = hold?.target;
-        onHold(hold);
+      onHold: (hold, near) => {
+        if (hold?.target !== this.held?.target) log({ type: "holding", state: hold?.target ?? "nothing" });
+        this.held = hold;
+        onHold(hold, near);
+        this.onHeld();
       },
       onRaised: (isRaised) => app2.dispatch(isRaised ? "raised" : "lowered"),
       onCommand: (command) => {
@@ -4611,7 +4657,9 @@ var Hands = class {
         if (this.#timer !== timer) return;
         const started = performance.now();
         if (this.#video.readyState >= 2 && this.#video.videoWidth) {
-          this.#reader.see(started, describe(detector.recognizeForVideo(this.#video, started)), this.#app.state === "reviewing");
+          const { videoWidth, videoHeight } = this.#video;
+          const seen = describe(detector.recognizeForVideo(this.#video, started), videoWidth / videoHeight);
+          this.#reader.see(started, seen, this.#app.state === "reviewing");
         }
         if (this.#timer === timer) this.#schedule(Math.max(REST_MS, performance.now() - started));
       } catch (error) {
@@ -4625,50 +4673,45 @@ var Hands = class {
 };
 
 // src/common/hand-guide.js
-var SHAPES2 = [["send", "👍", "Send"], ["cancel", "👎", "Cancel"], ["edit", "☝️", "Edit"], ["add", "✋", "Add more"]];
+var $3 = (id) => document.getElementById(id);
+var GESTURES = ["cancel", "edit", "add", "send"];
 var TARGET = '<svg viewBox="0 0 48 24" aria-hidden="true"><circle cx="24" r="15"/><circle cx="24" r="6"/></svg>';
-function showHands(app2, camera) {
+function showHands(app2) {
   const corners = ["left", "right"].map((side) => {
     const corner = document.createElement("div");
     corner.className = `corner ${side}`;
-    corner.title = "Hold a fingertip here to turn signing on or off";
     corner.innerHTML = TARGET;
     return corner;
   });
-  const shapes = document.createElement("p");
-  shapes.className = "shapes";
-  shapes.innerHTML = SHAPES2.map(([, sign, name]) => `<span><b>${sign} ${name}</b></span>`).join("");
-  camera.append(...corners, shapes);
-  const targets = {};
-  const labels = {};
-  SHAPES2.forEach(([name], i2) => {
-    targets[name] = shapes.children[i2];
-    labels[name] = shapes.children[i2].textContent;
-  });
-  let hands2 = { isWorking: false, commands: {} };
+  $3("picture").append(...corners);
+  let isWorking = false;
   function draw() {
     for (const corner of corners) {
-      corner.hidden = !hands2.isWorking || !isCameraOn(app2.state);
-      corner.dataset.on = isSigningOn(app2.state);
+      corner.hidden = !isWorking || !isCameraOn(app2.state);
+      corner.classList.toggle("faint", isConnected(app2.state));
     }
-    labels.send = shapes.children[0].firstElementChild.textContent = `👍 ${document.getElementById("send").textContent}`;
-    shapes.hidden = !hands2.isWorking || app2.state !== "reviewing" || !hands2.commands.send;
+    $3("review").classList.toggle("no-gestures", !isWorking);
+    const action = isConnected(app2.state) ? "off" : "on";
+    $3("tip").innerHTML = isWorking && isCameraOn(app2.state) ? `${TARGET}<span>To turn signing ${action}, hold <b>one finger</b> on a top corner for a second.</span>` : `<span>You can also turn signing ${action} with the <b>spacebar</b>.</span>`;
   }
-  app2.subscribe(draw);
+  app2.subscribe(({ state, previous }) => {
+    if (state !== previous || state === "off") draw();
+  });
   return {
     show(working) {
-      hands2 = working;
+      isWorking = working;
       draw();
     },
-    hold(held) {
+    hold(held, near) {
       for (const corner of corners) {
-        corner.style.setProperty("--hold", corner.classList.contains(held?.side) ? held.progress : 0);
+        const isHere = (name) => corner.classList.contains(name);
+        corner.style.setProperty("--hold", isHere(held?.side) ? held.progress : 0);
+        corner.classList.toggle("near", isHere(near));
       }
-      for (const [name, element] of Object.entries(targets)) {
-        const progress = held?.target === name ? held.progress : 0;
-        element.style.setProperty("--hold", progress);
-        const text = progress === 1 ? "Lower your hand" : labels[name];
-        if (element.textContent !== text) element.firstElementChild.textContent = text;
+      for (const id of GESTURES) {
+        const progress = held?.target === id ? held.progress : 0;
+        $3(id).style.setProperty("--hold", progress);
+        $3(id).classList.toggle("held", progress === 1);
       }
     }
   };
@@ -5032,7 +5075,7 @@ var Session = class {
 };
 
 // src/common/studio.js
-var $3 = (id) => document.getElementById(id);
+var $4 = (id) => document.getElementById(id);
 var LABELS = {
   off: "Camera is off",
   preview: "Signing is off",
@@ -5058,7 +5101,7 @@ function remember(select, name, fallback) {
 function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = () => void 0 }) {
   const app2 = new App();
   const say2 = (text) => {
-    $3("message").textContent = text;
+    $4("message").textContent = text;
   };
   app2.subscribe(({ state, previous, event }) => {
     record("app", { event: event.type, state: `${previous} > ${state}`, step: event.step, reason: event.reason });
@@ -5066,17 +5109,17 @@ function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = 
   for (const { id, name, note, isDisabled } of MODELS) {
     const option = new Option(`${name} (${note})`, id);
     option.disabled = !!isDisabled;
-    $3("model").append(option);
+    $4("model").append(option);
   }
-  remember($3("model"), "model", DEFAULT_MODEL);
-  if (!isUsableModel($3("model").value)) $3("model").value = DEFAULT_MODEL;
-  $3("model").addEventListener("change", () => {
+  remember($4("model"), "model", DEFAULT_MODEL);
+  if (!isUsableModel($4("model").value)) $4("model").value = DEFAULT_MODEL;
+  $4("model").addEventListener("change", () => {
     if (isSigningOn(app2.state)) say2("Turn signing off and on to use the new model.");
   });
-  remember($3("pause"), "pause", "1000");
-  const camera = new Camera(app2, $3("video"));
-  const guide = showHands(app2, $3("camera"));
-  const hands2 = new Hands(app2, $3("video"), {
+  remember($4("pause"), "pause", "1000");
+  const camera = new Camera(app2, $4("video"));
+  const guide = showHands(app2);
+  const hands2 = new Hands(app2, $4("video"), {
     log: (detail) => record("hands", detail),
     onHold: guide.hold,
     onWorking: () => guide.show(hands2)
@@ -5085,16 +5128,17 @@ function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = 
     camera,
     hands: hands2,
     mint: () => {
-      record("app", { model: $3("model").value });
-      return mint($3("model").value);
+      record("app", { model: $4("model").value });
+      return mint($4("model").value);
     },
     log: recordSignSpeak,
-    pauseMs: () => Number($3("pause").value)
+    pauseMs: () => Number($4("pause").value)
   });
-  $3("controls").append(
+  $4("controls").append(
     toggleButton(app2, { id: "camera-button", icon: "camera", name: "Camera", press: "camera", isOn: isCameraOn }),
     toggleButton(app2, { id: "hand-button", icon: "hand", name: "Signing", press: "hand", isOn: isSigningOn })
   );
+  $4("start-camera").onclick = () => app2.dispatch("camera");
   let slow;
   let isNoticeShown = false;
   const notice = (text) => {
@@ -5105,9 +5149,9 @@ function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = 
     clearTimeout(slow);
     const isOurServer = event.step === "secret" && !usesKey2();
     const step = event.step === "secret" && !isOurServer ? "connect" : event.step;
-    $3("status").textContent = event.type === "step" && STEPS[step] || LABELS[state];
+    $4("status").textContent = event.type === "step" && STEPS[step] || LABELS[state];
     if (event.type === "reconnecting") notice("That took too long. Trying again...");
-    if (event.step === "connect" && $3("message").textContent === SLOW_SERVER) say2("");
+    if (event.step === "connect" && $4("message").textContent === SLOW_SERVER) say2("");
     if (event.type === "ready" && isNoticeShown) {
       isNoticeShown = false;
       say2("");
@@ -5117,8 +5161,8 @@ function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = 
     }
   });
   app2.subscribe(({ state }) => {
-    $3("camera").dataset.state = state;
-    $3("text").classList.toggle("off", !isSigningOn(state));
+    $4("camera").dataset.state = state;
+    $4("text").classList.toggle("off", !isSigningOn(state));
     document.title = `${isConnected(state) ? "Signing ON" : "Signing off"} - Handshell`;
   });
   let hasUnfinished = false;
@@ -5134,9 +5178,9 @@ function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = 
       say2("");
     }
   });
-  $3("save-log").onclick = saveLog;
+  $4("save-log").onclick = saveLog;
   document.addEventListener("keydown", (e2) => {
-    if (e2.key !== " " || e2.repeat || $3("studio").hidden) return;
+    if (e2.key !== " " || e2.repeat || $4("studio").hidden) return;
     if (e2.target.closest("input, select, button, summary, textarea:not([readonly])")) return;
     e2.preventDefault();
     app2.dispatch("hand");
@@ -5149,26 +5193,30 @@ function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = 
 }
 function startSetup({ useInvite, useKey, forget, turnOff: turnOff2 }) {
   const show = (hasAccess, message = "") => {
-    $3("setup").hidden = hasAccess;
-    $3("studio").hidden = !hasAccess;
-    $3("setup-message").textContent = message;
+    $4("setup").hidden = hasAccess;
+    $4("studio").hidden = !hasAccess;
+    if (hasAccess && !localStorage.getItem("guide-seen")) {
+      localStorage.setItem("guide-seen", "yes");
+      $4("guide").showPopover();
+    }
+    $4("setup-message").textContent = message;
   };
   const onSubmit = (form, input, use, slowNotice) => {
-    $3(form).onsubmit = async (e2) => {
+    $4(form).onsubmit = async (e2) => {
       e2.preventDefault();
-      const value = $3(input).value.trim();
+      const value = $4(input).value.trim();
       if (!value) return;
-      const buttons = $3("setup").querySelectorAll("button");
+      const buttons = $4("setup").querySelectorAll("button");
       const slow = setTimeout(() => show(false, `Still checking. ${slowNotice}`), SLOW_MS);
       show(false, "Checking...");
       for (const button of buttons) button.disabled = true;
       try {
         await use(value);
-        $3(input).value = "";
+        $4(input).value = "";
         show(true);
       } catch (error) {
         show(false, explain(error.message, "Try again."));
-        $3(input).focus();
+        $4(input).focus();
       } finally {
         clearTimeout(slow);
         for (const button of buttons) button.disabled = false;
@@ -5182,7 +5230,7 @@ function startSetup({ useInvite, useKey, forget, turnOff: turnOff2 }) {
     await forget();
     show(false, message);
   };
-  $3("forget").onclick = () => reset();
+  $4("forget").onclick = () => reset();
   return { show, reset };
 }
 
@@ -5238,7 +5286,7 @@ function siteFor(url) {
 }
 
 // src/chrome-extension/panel.js
-var $4 = (id) => document.getElementById(id);
+var $5 = (id) => document.getElementById(id);
 var tabId = Number(new URLSearchParams(location.search).get("tab"));
 async function ask(type, data = {}) {
   const { error, ...result } = await chrome.runtime.sendMessage({ ...data, type, tabId });
@@ -5297,13 +5345,13 @@ var askPage = (type, data) => ask(type, data).catch((error) => {
 });
 var introduced = new Introduced();
 var lastButton;
-var isSending = () => $4("auto-send").checked;
-$4("auto-send").checked = localStorage.getItem("auto-send") === "yes";
+var isSending = () => $5("auto-send").checked;
+$5("auto-send").checked = localStorage.getItem("auto-send") === "yes";
 function showAutoSend() {
-  $4("send").textContent = isSending() ? "Send now" : "Add now";
-  $4("add-intro").textContent = isSending() ? "Send to chat" : "Put in chat";
+  $5("send").querySelector("b").textContent = isSending() ? "Send" : "Put in chat";
+  $5("add-intro").textContent = isSending() ? "Send to chat" : "Put in chat";
 }
-$4("auto-send").onchange = () => {
+$5("auto-send").onchange = () => {
   localStorage.setItem("auto-send", isSending() ? "yes" : "no");
   showAutoSend();
 };
@@ -5319,32 +5367,37 @@ async function putInChat(type, name, data = {}) {
   record("chat", { type, state: isSent ? "sent" : notSent ?? "added" });
   say(isSent ? `${name} was sent.` : NOT_SENT[notSent] ?? `${name} is in the chat box. Press Send there when you are ready.`);
   void refresh();
+  return isSent ? "Sent" : notSent ? "Check the chat" : "In the chat box";
 }
 startReviewBox({
   app,
   hands,
   say,
-  action: () => isSending() ? "Sending" : "Adding to the chat",
+  action: () => isSending() ? "Sending" : "Adding to chat",
   send: (text) => putInChat("addSigned", "Your message", { text })
 });
-$4("intro").value = INTRO_LINE;
-$4("close-intro").onclick = () => {
-  introduced.add();
-  $4("intro-card").hidden = true;
+$5("intro").value = INTRO_LINE;
+$5("view-intro").onclick = () => {
+  $5("intro-more").hidden = !$5("intro-more").hidden;
+  $5("view-intro").setAttribute("aria-expanded", !$5("intro-more").hidden);
 };
-$4("add-intro").onclick = () => putInChat("addIntro", "The introduction").catch((error) => say(error.message));
+$5("close-intro").onclick = () => {
+  introduced.add();
+  $5("intro-card").hidden = true;
+};
+$5("add-intro").onclick = () => putInChat("addIntro", "The introduction").catch((error) => say(error.message));
 async function refresh() {
   const url = (await chrome.tabs.get(tabId).catch(() => null))?.url;
   const site = siteFor(url);
   if (!site) return;
   introduced.follow(url);
-  $4("site").textContent = `Sending to: ${site.name}`;
+  $5("site").textContent = `To: ${site.name}`;
   document.querySelectorAll(".agent").forEach((e2) => {
     e2.textContent = site.name;
   });
   const page = await ask("look").catch(() => ({}));
   if (page.isIntroduced && (!page.isWaiting || !chatId(url))) introduced.add();
-  $4("intro-card").hidden = !!page.isIntroduced || introduced.has();
+  $5("intro-card").hidden = !!page.isIntroduced || introduced.has();
   if (page.button !== lastButton) record("chat", { site: site.name, button: page.button });
   lastButton = page.button;
 }

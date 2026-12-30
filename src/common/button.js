@@ -5,20 +5,16 @@ const ICONS = {
 
 export const icon = (name, more = '') => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}${more}</svg>`
 
-/** A round on/off button. It follows the app's state through `isOn`. */
+/** An on/off button. It follows the app's state through `isOn`. */
 export function toggleButton(app, { id, icon: picture, name, press, isOn }) {
-  const element = document.createElement('div')
-  element.className = 'toggle'
-  element.innerHTML = `
-    <button id="${id}" aria-labelledby="${id}-label">
-      ${icon(picture, '<path class="slash" d="M2 2l20 20"/>')}
-    </button>
-    <span id="${id}-label"></span>`
-  const button = element.querySelector('button')
+  const button = document.createElement('button')
+  button.id = id
+  button.className = 'toggle'
+  button.innerHTML = `${icon(picture, '<path class="slash" d="M2 2l20 20"/>')}<span></span>`
   button.onclick = () => app.dispatch(press)
   app.subscribe(({ state }) => {
     button.setAttribute('aria-pressed', isOn(state))
-    element.querySelector('span').textContent = `${name} ${isOn(state) ? 'on' : 'off'}`
+    button.querySelector('span').textContent = `${name} ${isOn(state) ? 'on' : 'off'}`
   })
-  return element
+  return button
 }

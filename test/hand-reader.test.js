@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { HandReader } from '../src/common/hand-reader.js'
+import { HandReader, isPointing } from '../src/common/hand-reader.js'
 
 const hand = (shape, { tip = { x: 0.5, y: 0.4 }, y = 0.5, score = 0.9 } = {}) => ({ shape, score, tip, palm: { x: 0.5, y } })
-const leftCorner = hand('None', { tip: { x: 0.05, y: 0.08 } })
-const corner = hand('None', { tip: { x: 0.95, y: 0.08 } })
+const leftCorner = { ...hand('None', { tip: { x: 0.05, y: 0.08 } }), isPointing: true }
+const corner = { ...hand('None', { tip: { x: 0.95, y: 0.08 } }), isPointing: true }
 
 function setup(isReviewing = true) {
   const commands = []
@@ -67,7 +67,7 @@ test('the last sign of a phrase is not a command until it is made again', () => 
 test('the corner works in every mode, at once, and only once until the finger leaves', () => {
   for (const mode of [true, false]) {
     const { commands, see, review } = setup(mode)
-    see(600, corner)
+    see(900, corner)
     assert.deepEqual(commands, [])
     see(200, corner)
     assert.deepEqual(commands, ['hand'])
@@ -75,10 +75,10 @@ test('the corner works in every mode, at once, and only once until the finger le
     see(5000, corner)
     assert.deepEqual(commands, ['hand'])
     see(500)
-    see(800, corner)
+    see(1100, corner)
     assert.deepEqual(commands, ['hand', 'hand'])
     see(500)
-    see(800, leftCorner)
+    see(1100, leftCorner)
     assert.deepEqual(commands, ['hand', 'hand', 'hand'])
   }
 })
@@ -137,4 +137,31 @@ test('a command stops the clock however low the hand is', () => {
   see(500)
   see(200, hand('Thumb_Up', { y: 0.9 }))
   assert.deepEqual(raised, [true])
+})
+
+test('only a pointing finger works in the corner', () => {
+  const { commands, see } = setup(false)
+  see(5000, { ...corner, isPointing: false })
+  assert.deepEqual(commands, [])
+})
+
+test('a finger passing through the corner shows nothing', () => {
+  const shown = []
+  const reader = new HandReader({ onCommand() {}, onRaised() {}, onHold: hold => shown.push(hold?.progress ?? 0) })
+  for (let now = 0; now <= 1000; now += 50) reader.see(now, [corner], false)
+  assert.ok(shown.slice(0, 7).every(progress => progress === 0))
+  assert.ok(shown[10] > 0 && shown[10] < 0.5)
+})
+
+test('pointing means the index finger alone, at any angle', () => {
+  // Wrist at the origin. Fingers are out (2) or folded (0.8); middle joints are at 1.2.
+  const points = (out, angle) => Array.from({ length: 21 }, (_, i) => {
+    const finger = Math.floor((i - 1) / 4) // 1 is the index finger
+    const length = i === 0 ? 0 : i % 4 === 2 ? 1.2 : i % 4 === 0 ? (out.includes(finger) ? 2 : 0.8) : 1
+    return { x: (length * Math.cos(angle)) / (4 / 3), y: length * Math.sin(angle) }
+  })
+  for (const angle of [0, 1, 2, 4]) {
+    assert.ok(isPointing(points([1], angle), 4 / 3))
+    for (const other of [[], [1, 2], [1, 2, 3, 4], [4]]) assert.ok(!isPointing(points(other, angle), 4 / 3), String(other))
+  }
 })

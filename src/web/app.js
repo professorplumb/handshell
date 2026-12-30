@@ -45,6 +45,7 @@ function sendToAgent() {
       const { id } = await api('/api/messages', { method: 'POST', body: JSON.stringify({ text, other }) })
       say(`Sent: ${text}`)
       void follow(id, text)
+      return 'Sent'
     } catch (error) {
       throw new Error(error.message === 'not_connected'
         ? `${agent.name} is not connected. Type ${agent.command} in ${agent.name}.`

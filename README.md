@@ -17,8 +17,6 @@ Handshell translates your signing into text with [Sign-Speak](https://www.sign-s
 
 To build everything yourself, see [Install from source](#install-from-source).
 
-> While this repository is private, you must be signed in to a GitHub account that has access to it. For the plugins, also run `gh auth login`, then `gh auth setup-git`.
-
 ## Chrome extension
 
 **Install**
@@ -33,8 +31,7 @@ To build everything yourself, see [Install from source](#install-from-source).
 1. Open a chat on claude.ai, chatgpt.com or gemini.google.com.
 2. Click the hand symbol in or beside the chat box. If you don't see it, click the Handshell icon in Chrome's toolbar, which may be in the puzzle-piece menu.
 3. Enter your invite code or API key. A key is forgotten when you close Chrome.
-4. Click **Put in chat**, then send that message. It tells the assistant what to expect. Do this once in each chat.
-5. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Your message goes in the chat box, and you press Send.
+4. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Your message goes in the chat box, and you press Send. Your first message in each chat includes a [short note](#how-agents-make-sense-of-imperfect-translations) for the assistant, unless you choose **Don't add**.
 
 To have Handshell press Send too, turn on **Send messages automatically** in Settings. Check the site's rules on automated use first.
 
@@ -104,20 +101,20 @@ codex plugin add handshell@handshell
 
 ## Signing
 
-1. Turn signing on: click the hand button, press the spacebar, or, if the camera is already on, hold a fingertip in **either top corner** of the camera picture. The first time, allow the camera.
+1. Turn signing on: click **Signing**, press the spacebar, or, if the camera is already on, hold **one finger** on the target in either top corner of the picture. The first time, allow the camera.
 2. Wait for **Ready for signing**, then sign. The translation appears as you go.
-3. When you pause, a 3-second countdown starts. Do nothing to let the message go, or use a [gesture](#gestures) or the buttons. You can also click in the text to fix it by typing, then press the send button.
+3. When you pause, a 10-second countdown starts. To change its length, move the **Time to check it** slider. Do nothing to let the message go, or use a [gesture](#gestures) or the buttons. You can also click in the text to fix it by typing, then press the send button.
 4. Turn signing off when you're done, the same way you turned it on. While it's off, no video is sent.
 
-In **Settings** you can change the countdown, the pause that ends a phrase, the IRIS model, and your code or key.
+In **Settings** you can change how long Handshell waits after you stop signing before the countdown starts. The IRIS model and your code or key are under **Advanced**. For a reminder of all this, click **How to use** at the top of the window.
 
 ### Gestures
 
 Once the camera is on, you can sign and send without touching the computer. Gestures work the same way **everywhere you use Handshell**: in the Chrome extension with Claude, ChatGPT and Gemini, and in the Claude Code and Codex plugins.
 
-**At any time: turn signing on or off.** Hold a fingertip on the target in either top corner of the camera picture until it fills up.
+**At any time: turn signing on or off.** Hold one finger on the target in either top corner of the camera picture for a second, until it fills up. Only a single pointing finger counts, so other signs near a corner don't turn signing off.
 
-**During the countdown: decide what happens to your message.** The outline turns blue and dashed, and the gestures appear on the camera picture.
+**During the countdown: decide what happens to your message.** The outline turns blue and dashed, and a row of four buttons appears under the picture. You can click them, or make the gesture that each one shows.
 
 | Gesture | What it does |
 |---|---|
@@ -126,7 +123,7 @@ Once the camera is on, you can sign and send without touching the computer. Gest
 | ☝️ Index finger up | Edits it. After "[Edit]" appears, sign your correction, such as "I meant settings, not service." |
 | ✋ Any other raised hand | Adds more. Sign the rest of your message. |
 
-1. Hold the gesture for about half a second, until its label says **Lower your hand**.
+1. Hold the gesture for about half a second, until its button fills up and the bar under the picture says to **lower your hand**.
 2. Lower your hand. That's when it counts.
 
 - The countdown waits while your hands are up, and gestures are never translated.
@@ -155,7 +152,7 @@ Before your first message, Handshell gives the agent a short introduction, or "p
 
 So a message doesn't have to be perfect to work. If the agent still misunderstands, just correct it.
 
-The plugins send the introduction when you start Handshell. In the Chrome extension, it's the message you add with **Put in chat**. If you skip that, it's added to your first signed message, unless you close the card. The full text is in [`src/common/prompt.js`](src/common/prompt.js).
+The plugins send the introduction when you start Handshell. In the Chrome extension, it's added to your first signed message, unless you choose **Don't add**. To send it by itself first, click **View**, then **Put in chat**. The full text is in [`src/common/prompt.js`](src/common/prompt.js).
 
 With the plugins, if the live translation differed from the final one, the agent gets both.
 
@@ -163,8 +160,8 @@ With the plugins, if the live translation differed from the final one, the agent
 
 - **The first try is slow:** with an invite code or a plugin, our server may need about a minute to wake up.
 - **The translation is wrong:** cancel and sign it again, or fix the text. See [Getting better translations](#getting-better-translations).
-- **Phrases get cut off:** choose a longer pause in Settings.
-- **Anything else:** before you close Handshell, open Settings and click **Download test log**. Send us the file and say what happened. It includes your translated messages, but no video, codes or keys.
+- **Phrases get cut off:** choose a longer wait in Settings.
+- **Anything else:** before you close Handshell, open **Settings**, then **Advanced**, and download the test log. Send us the file and say what happened. It includes your translated messages, but no video, codes or keys.
 
 ## Install from source
 

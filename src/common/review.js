@@ -28,7 +28,7 @@ export class Review {
   #sentTimer = null
   #endsAt = 0
 
-  constructor({ app, seconds = 3, onChange = () => {}, onSend = () => {} }) {
+  constructor({ app, seconds = 10, onChange = () => {}, onSend = () => {} }) {
     Object.assign(this, { seconds, onChange, onSend })
     this.#app = app
     app.subscribe(change => this.#follow(change))
@@ -39,6 +39,8 @@ export class Review {
     if (event.type === 'signs') this.live = event.text || this.live
     if (event.type === 'phrase' || event.type === 'translated') this.#add(event.text, event.live)
     if (event.type === 'edit') this.#isEdit = true
+    // They chose to go on signing, so the clock may run again after that.
+    if (event.type === 'edit' || event.type === 'add') this.isHeld = false
     if (state !== 'reading') this.live = '' // Unfinished signing is dropped.
     if (state !== 'reviewing') this.#stop()
     else if (!this.text) return this.#app.dispatch('reviewed')
@@ -84,6 +86,13 @@ export class Review {
   #stop() {
     clearTimeout(this.#timer)
     this.#timer = null
+  }
+
+  /** A new length starts the countdown again. */
+  setSeconds(seconds) {
+    this.seconds = seconds
+    if (this.phase === 'countdown') this.#start()
+    this.onChange(this)
   }
 
   /** Always from the full time. */

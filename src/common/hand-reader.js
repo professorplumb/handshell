@@ -11,7 +11,9 @@ export const SHAPES = { Thumb_Up: 'send', Thumb_Down: 'cancel', Pointing_Up: 'ed
 /** The two top corners, outside the usual signing space. */
 export const CORNER = { width: 0.16, height: 0.2 }
 
-export const CORNER_MS = 700
+// Signs can pass through a corner, so nothing shows at first.
+const QUIET_MS = 300
+export const CORNER_MS = 1000
 // Nothing is being signed during the review, so this can be shorter.
 export const GESTURE_MS = 500
 // The detector can lose a hand for a frame or two.
@@ -20,9 +22,22 @@ const MIN_SCORE = 0.6
 // Hands resting lower than this aren't about to sign.
 const RAISED_ABOVE = 0.65
 
-const sideOf = ({ tip }) => {
-  if (tip.y >= CORNER.height) return null
-  return tip.x < CORNER.width ? 'left' : tip.x > 1 - CORNER.width ? 'right' : null
+/** Which corner a pointing finger is in. `reach` 2 also counts being close to it. */
+const sideOf = ({ isPointing, tip }, reach = 1) => {
+  if (!isPointing || tip.y >= CORNER.height * reach) return null
+  return tip.x < CORNER.width * reach ? 'left' : tip.x > 1 - CORNER.width * reach ? 'right' : null
+}
+
+/**
+ * Only the index finger is out, at any angle. A V or flat hand is probably a sign.
+ * @param points MediaPipe's 21 hand points, starting at the wrist
+ * @param aspect the picture's width divided by its height
+ */
+export function isPointing(points, aspect) {
+  const fromWrist = i => Math.hypot((points[i].x - points[0].x) * aspect, points[i].y - points[0].y)
+  // Each finger's tip against its middle joint.
+  const isOut = tip => fromWrist(tip) > fromWrist(tip - 2) * 1.1
+  return isOut(8) && ![12, 16, 20].some(isOut)
 }
 const needed = target => (target === 'hand' ? CORNER_MS : GESTURE_MS)
 
@@ -43,11 +58,11 @@ export class HandReader {
     Object.assign(this, { onCommand, onRaised, onHold })
   }
 
-  /** @param hands [{ shape, score, tip: { x, y }, palm: { x, y } }] */
+  /** @param hands [{ shape, score, isPointing, tip: { x, y }, palm: { x, y } }] */
   see(now, hands, isReviewing) {
     const isNew = isReviewing !== this.#isReviewing
     this.#isReviewing = isReviewing
-    const side = hands.map(sideOf).find(Boolean)
+    const side = hands.map(hand => sideOf(hand)).find(Boolean)
     let target = side ? 'hand' : null
     if (!target && isReviewing) {
       const hand = hands.find(({ shape, score }) => SHAPES[shape] && score >= MIN_SCORE)
@@ -72,8 +87,13 @@ export class HandReader {
     this.onHold(this.#hold && {
       target: this.#hold.target,
       side: this.#hold.side,
-      progress: Math.min(1, (this.#hold.seen - this.#hold.since) / needed(this.#hold.target)),
-    })
+      progress: this.#progress(this.#hold),
+    }, hands.map(hand => sideOf(hand, 2)).find(Boolean))
+  }
+
+  #progress({ target, since, seen }) {
+    const quiet = target === 'hand' ? QUIET_MS : 0
+    return Math.min(1, Math.max(0, seen - since - quiet) / (needed(target) - quiet))
   }
 
   /** A command stops the clock too, however low the hand is. */

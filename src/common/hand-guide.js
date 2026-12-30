@@ -1,55 +1,47 @@
-/** Shows what hands can do now, on top of the camera picture. */
-import { isCameraOn, isSigningOn } from './state.js'
+/** Shows what hands can do now: corner targets on the camera picture, and gestures on the buttons. */
+import { isCameraOn, isConnected } from './state.js'
 
-const SHAPES = [['send', '👍', 'Send'], ['cancel', '👎', 'Cancel'], ['edit', '☝️', 'Edit'], ['add', '✋', 'Add more']]
+const $ = id => document.getElementById(id)
+const GESTURES = ['cancel', 'edit', 'add', 'send'] // Also the ids of the buttons that do the same.
 // Half a target, hanging from the top edge.
 const TARGET = '<svg viewBox="0 0 48 24" aria-hidden="true"><circle cx="24" r="15"/><circle cx="24" r="6"/></svg>'
 
-/** Each target fills up while it is held. The buttons do the same things. */
-export function showHands(app, camera) {
+/** Each target and button fills up while its gesture is held. */
+export function showHands(app) {
   const corners = ['left', 'right'].map(side => {
     const corner = document.createElement('div')
     corner.className = `corner ${side}`
-    corner.title = 'Hold a fingertip here to turn signing on or off'
     corner.innerHTML = TARGET
     return corner
   })
-  const shapes = document.createElement('p')
-  shapes.className = 'shapes'
-  shapes.innerHTML = SHAPES.map(([, sign, name]) => `<span><b>${sign} ${name}</b></span>`).join('')
-  camera.append(...corners, shapes)
+  $('picture').append(...corners)
 
-  const targets = {}
-  const labels = {}
-  SHAPES.forEach(([name], i) => {
-    targets[name] = shapes.children[i]
-    labels[name] = shapes.children[i].textContent
-  })
-
-  let hands = { isWorking: false, commands: {} }
+  let isWorking = false
   function draw() {
     for (const corner of corners) {
-      corner.hidden = !hands.isWorking || !isCameraOn(app.state)
-      corner.dataset.on = isSigningOn(app.state)
+      corner.hidden = !isWorking || !isCameraOn(app.state)
+      // Faint while signing, when they're only in the way.
+      corner.classList.toggle('faint', isConnected(app.state))
     }
-    // In a chat box, "send" may only mean "add", as on the button.
-    labels.send = shapes.children[0].firstElementChild.textContent = `👍 ${document.getElementById('send').textContent}`
-    // Practice mode has nothing to send.
-    shapes.hidden = !hands.isWorking || app.state !== 'reviewing' || !hands.commands.send
+    $('review').classList.toggle('no-gestures', !isWorking)
+    const action = isConnected(app.state) ? 'off' : 'on'
+    $('tip').innerHTML = isWorking && isCameraOn(app.state)
+      ? `${TARGET}<span>To turn signing ${action}, hold <b>one finger</b> on a top corner for a second.</span>`
+      : `<span>You can also turn signing ${action} with the <b>spacebar</b>.</span>`
   }
-  app.subscribe(draw)
+  app.subscribe(({ state, previous }) => { if (state !== previous || state === 'off') draw() })
   return {
-    show(working) { hands = working; draw() },
-    hold(held) {
+    show(working) { isWorking = working; draw() },
+    hold(held, near) {
       for (const corner of corners) {
-        corner.style.setProperty('--hold', corner.classList.contains(held?.side) ? held.progress : 0)
+        const isHere = name => corner.classList.contains(name)
+        corner.style.setProperty('--hold', isHere(held?.side) ? held.progress : 0)
+        corner.classList.toggle('near', isHere(near))
       }
-      for (const [name, element] of Object.entries(targets)) {
-        const progress = held?.target === name ? held.progress : 0
-        element.style.setProperty('--hold', progress)
-        // Gestures count when they are let go.
-        const text = progress === 1 ? 'Lower your hand' : labels[name]
-        if (element.textContent !== text) element.firstElementChild.textContent = text
+      for (const id of GESTURES) {
+        const progress = held?.target === id ? held.progress : 0
+        $(id).style.setProperty('--hold', progress)
+        $(id).classList.toggle('held', progress === 1)
       }
     },
   }

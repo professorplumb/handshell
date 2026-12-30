@@ -8,7 +8,7 @@ function setup(t) {
   const sent = []
   const others = []
   const app = new App()
-  const review = new Review({ app, onSend: (text, other) => { sent.push(text); others.push(other) } })
+  const review = new Review({ app, seconds: 3, onSend: (text, other) => { sent.push(text); others.push(other) } })
   const sign = (text, live = '') => {
     app.dispatch('signs', { text: live })
     app.dispatch('translated', { text, live })
@@ -126,6 +126,27 @@ test('the mouse or keyboard stops the clock until the person sends', t => {
   assert.deepEqual(sent, [])
   review.send()
   assert.deepEqual(sent, ['Open useAuth.'])
+})
+
+test('a new countdown length counts at once, from the start', t => {
+  const { review, sent, sign, tick } = setup(t)
+  sign('Fix the bug.')
+  tick(2900)
+  review.setSeconds(5)
+  tick(4900)
+  assert.deepEqual(sent, [])
+  tick(100)
+  assert.deepEqual(sent, ['Fix the bug.'])
+})
+
+test('choosing to sign more lets the clock run again after typing', t => {
+  const { app, review, sent, sign, tick } = setup(t)
+  sign('Fix the bug.')
+  review.edit('Fix the bugs.')
+  app.dispatch('add')
+  app.dispatch('translated', { text: 'Then test.' })
+  tick(3000)
+  assert.deepEqual(sent, ['Fix the bugs. Then test.'])
 })
 
 test('turning signing off keeps the message and drops unfinished signing', t => {

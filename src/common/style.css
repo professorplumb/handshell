@@ -1,108 +1,205 @@
 :root {
-  color-scheme: dark;
-  --bg: #14171c;
-  --panel: #20252d;
-  --line: #56606e;
-  --text: #f4f6f8;
-  --soft: #b9c2cd;
-  --accent: #ffc44d;
-  --on-accent: #1d1600;
-  --live: #6ee7a8;
-  --review: #7fb8ff;
+  color-scheme: light dark;
+  /* What you can press is blue. Green means on, and yellow means wait. */
+  --bg: #f6f7f9;
+  --panel: #fff;
+  --line: #7b8593;
+  --text: #171b21;
+  --soft: #515b67;
+  --action: #2563eb;
+  --on-action: #fff;
+  --live: #12804a;
+  --on-live: #fff;
+  --accent: #9a6400;
+  --on-accent: #fff;
+  --review: #2563eb;
+  --review-gone: #17439f;
+  --on-review: #fff;
+  --slash: #c62f27;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c;
+    --panel: #20252d;
+    --line: #6b7686;
+    --text: #f4f6f8;
+    --soft: #b9c2cd;
+    --live: #6ee7a8;
+    --on-live: #06210f;
+    --accent: #ffc44d;
+    --on-accent: #1d1600;
+    --review: #7fb8ff;
+    --review-gone: #5a92d6;
+    --on-review: #04182e;
+    --slash: #ff7b72;
+  }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
-  margin: 0 auto; max-width: 560px; padding: 16px;
+  margin: 0 auto; max-width: 560px; padding: 12px 16px;
   background: var(--bg); color: var(--text);
   font: 17px/1.45 system-ui, sans-serif;
 }
-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+header { display: flex; align-items: center; gap: 12px; }
 h1 { font-size: 21px; margin: 0; }
 h2 { font-size: 18px; margin: 20px 0 8px; }
 p { margin: 8px 0; }
 a { color: inherit; }
 .link, .note, footer { color: var(--soft); font-size: 14px; }
+.link { margin: 0 0 0 auto; text-align: right; }
 .link.on { color: var(--live); }
 .link.off { color: var(--accent); }
 p.or { text-align: center; color: var(--soft); }
-main { margin: 12px 0; }
-label { display: block; margin: 14px 0 6px; font-weight: 600; }
+main { margin: 10px 0; }
+label { font-weight: 600; }
+form label, #text-label { display: block; margin: 12px 0 6px; }
 .row { display: flex; gap: 8px; margin-top: 10px; }
 .row > * { flex: 1; min-width: 0; }
 form .row > button { flex: 0 0 auto; }
-button, input, select, textarea {
+button, .button, input, select, textarea {
   font: inherit; color: var(--text); background: var(--panel);
   border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px;
 }
-button { cursor: pointer; font-weight: 600; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button, .button { cursor: pointer; font-weight: 600; text-align: center; text-decoration: none; }
+button.primary { background: var(--action); border-color: var(--action); color: var(--on-action); }
+button:hover:enabled, .button:hover { filter: brightness(1.12); }
 button:disabled { opacity: .5; cursor: default; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--review); outline-offset: 2px; }
+::placeholder { color: var(--soft); opacity: 1; }
 select { max-width: 100%; }
-textarea { width: 100%; resize: vertical; font-size: 21px; line-height: 1.35; }
-/* Grows with the message, up to 8 lines. The buttons below stay in view. */
-#text { field-sizing: content; min-height: calc(3lh + 22px); max-height: calc(8lh + 22px); }
-.camera {
-  position: relative; aspect-ratio: 4 / 3; overflow: hidden;
-  background: #000; border: 4px solid var(--line); border-radius: 12px;
+textarea { width: 100%; resize: none; font-size: 22px; line-height: 1.35; }
+/* Grows with the message, up to 6 lines, then scrolls. */
+#text { display: block; field-sizing: content; min-height: calc(3lh + 22px); max-height: calc(6lh + 22px); }
+#text.off { color: var(--soft); }
+.other { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---- The camera picture, with a strip below it that says what matters now ---- */
+.stage {
+  --edge: var(--line);
+  /* A short window shrinks the picture, and never crops it. */
+  max-width: calc(46vh * 4 / 3); margin-inline: auto;
+  border: 4px solid var(--edge); border-radius: 14px;
 }
-video { filter: grayscale(1); }
-.camera:is([data-state="listening"], [data-state="reading"]) {
-  border-color: var(--live); box-shadow: 0 0 0 4px rgb(110 231 168 / .35);
+.picture { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #000; border-radius: 9px 9px 0 0; }
+video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: grayscale(1); }
+.strip {
+  min-height: 50px; display: grid; place-items: center; padding: 6px 12px; text-align: center;
+  background: var(--panel); border-radius: 0 0 9px 9px; font-size: 21px; font-weight: 700; line-height: 1.25;
 }
-.camera:is([data-state="listening"], [data-state="reading"]) video { filter: none; }
-.camera:is([data-state="listening"], [data-state="reading"]) .status { background: var(--live); color: #06210f; font-size: 19px; }
-.camera:is([data-state="starting"], [data-state="waiting"]) { border-color: var(--accent); }
-.camera[data-state="reading"] { animation: pulse 1s ease-in-out infinite; }
+.strip p { margin: 0; font-variant-numeric: tabular-nums; }
+#countdown:empty { display: none; }
+/* Still read out by screen readers, which shouldn't hear every second. */
+#status:has(+ #countdown:not(:empty)) { position: absolute; clip-path: inset(50%); }
+.stage:is([data-state="listening"], [data-state="reading"]) { --edge: var(--live); }
+.stage:is([data-state="listening"], [data-state="reading"], [data-state="reviewing"]) video { filter: none; }
+.stage:is([data-state="listening"], [data-state="reading"]) .strip { background: var(--live); color: var(--on-live); }
+.stage:is([data-state="starting"], [data-state="waiting"]) { --edge: var(--accent); }
+.stage:is([data-state="starting"], [data-state="waiting"]) .strip { background: var(--accent); color: var(--on-accent); }
+.stage[data-state="reading"] { animation: pulse 1.4s ease-in-out infinite; }
 /* The review looks different on every side: hands give commands here. */
-.camera[data-state="reviewing"] { border: 4px dashed var(--review); }
-.camera[data-state="reviewing"] video { filter: none; }
-.camera[data-state="reviewing"] .status { background: var(--review); color: #04182e; font-size: 19px; }
-.shapes span {
-  --hold: 0;
-  background: conic-gradient(var(--accent) calc(var(--hold) * 360deg), rgb(0 0 0 / .75) 0);
+.stage[data-state="reviewing"] { --edge: var(--review); border-style: dashed; }
+.stage[data-state="reviewing"] .strip {
+  --left: 1; color: var(--on-review);
+  background: linear-gradient(90deg, var(--review) calc(var(--left) * 100%), var(--review-gone) 0);
 }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--live) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-state="reading"] { animation: none; box-shadow: 0 0 0 6px color-mix(in srgb, var(--live) 45%, transparent); }
+}
+.start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; color: #d5dbe2; }
+.start button { font-size: 19px; padding: 14px 22px; }
+.stage:not([data-state="off"]) .start { display: none; }
+
 /* A small half-moon in each top corner. It fills from one side to the other. */
 .corner {
   --hold: 0;
   position: absolute; top: 0; width: 13%; aspect-ratio: 2; overflow: hidden; border-radius: 0 0 99px 99px;
-  background: conic-gradient(from 90deg at 50% 0, var(--accent) calc(var(--hold) * 180deg), rgb(0 0 0 / .7) 0);
+  color: #fff; transition: opacity .2s;
+  background: conic-gradient(from 90deg at 50% 0, #ffc44d calc(var(--hold) * 180deg), rgb(0 0 0 / .7) 0);
 }
 .corner.left { left: 1.5%; }
 .corner.right { right: 1.5%; }
+.corner.faint:not(.near) { opacity: .4; }
 .corner svg { display: block; width: 100%; height: 100%; stroke-width: 3; }
-.corner[data-on="true"] svg { color: var(--live); }
-.shapes { position: absolute; left: 8px; top: 18%; display: grid; gap: 6px; margin: 0; font-size: 15px; font-weight: 600; }
-.shapes span { display: block; padding: 3px; border-radius: 8px; }
-.shapes b { display: block; padding: 2px 10px; background: rgb(0 0 0 / .85); border-radius: 6px; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 10px rgb(110 231 168 / .6); } }
-@media (prefers-reduced-motion: reduce) {
-  .camera[data-state="reading"] { animation: none; box-shadow: 0 0 0 10px rgb(110 231 168 / .6); }
-}
-video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.controls { display: flex; justify-content: center; gap: 24px; margin-top: 16px; }
-.toggle { width: 96px; display: grid; justify-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
-.toggle button { width: 68px; height: 68px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
-.toggle svg { width: 32px; height: 32px; }
-.toggle .slash { stroke: #ff7b72; stroke-width: 2.5; }
-.toggle [aria-pressed="true"] { background: var(--live); border-color: var(--live); color: #06210f; }
-.toggle [aria-pressed="true"] .slash { display: none; }
-textarea.off { background: #191c21; color: #8d97a3; border-style: dashed; }
-.status {
-  position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 4px 12px;
-  background: rgb(0 0 0 / .8); border-radius: 8px; font-weight: 600;
+
+/* ---- One row, always the same height: a tip, or the four things to do with a message ---- */
+.actions { height: 72px; margin-top: 10px; display: grid; }
+.tip { margin: 0; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--soft); font-size: 15px; }
+.tip svg { flex: 0 0 40px; height: 20px; stroke-width: 3; }
+.gestures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gestures button {
+  --hold: 0;
+  position: relative; overflow: hidden; padding: 4px; display: grid; place-content: center; justify-items: center;
+  border-radius: 10px; font-size: 14px; line-height: 1.2; white-space: nowrap;
 }
-.status:empty, .message:empty { display: none; }
-progress { width: 100%; height: 12px; margin-top: 10px; accent-color: var(--accent); }
-.message { padding: 10px 14px; background: var(--panel); border-radius: 8px; }
+.gestures i { font-style: normal; font-size: 27px; }
+.gestures.no-gestures i { display: none; }
+.gestures button::after {
+  content: ""; position: absolute; left: 0; bottom: 0; height: 7px; width: calc(var(--hold) * 100%); background: var(--accent);
+}
+.gestures button.held { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.toggle { display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; border-radius: 24px; padding: 0 12px; }
+.toggle svg { width: 24px; height: 24px; }
+.toggle .slash { stroke: var(--slash); stroke-width: 2.5; }
+.toggle[aria-pressed="true"] { background: var(--live); border-color: var(--live); color: var(--on-live); }
+.toggle[aria-pressed="true"] .slash { display: none; }
+/* The next thing to press. */
+.stage[data-state="preview"] ~ .controls #hand-button { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.stage[data-state="preview"] ~ .controls #hand-button .slash { stroke: currentColor; }
+
+.slider { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 15px; }
+.slider input { flex: 1; min-width: 0; padding: 0; accent-color: var(--action); }
+.slider output { min-width: 5.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.message { padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.message:empty { display: none; }
+
+/* ---- How to use ---- */
+.help { padding: 4px 12px; border-radius: 99px; font-size: 14px; color: var(--action); border-color: var(--action); background: none; }
+@media (prefers-color-scheme: dark) { .help { color: var(--review); border-color: var(--review); } }
+.guide {
+  inset: 58px 12px auto; margin: 0 auto; max-width: 480px; max-height: calc(100vh - 70px); overflow: auto; padding: 4px 18px 18px;
+  color: var(--text); background: var(--panel); border: 2px solid var(--review); border-radius: 14px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / .45); font-size: 16px;
+}
+.guide h2 { margin-top: 14px; }
+.guide ol { margin: 8px 0; padding-left: 22px; }
+.guide ol li { margin: 4px 0; padding: 0; background: none; }
+.guide ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.guide ul li { margin: 0; padding: 8px 10px; font-size: 15px; background: var(--bg); }
+.guide i { font-style: normal; font-size: 20px; }
+
+/* ---- Settings: names on the left, controls on the right ---- */
+details { margin-top: 16px; }
+summary { cursor: pointer; color: var(--soft); font-weight: 600; }
+.table { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; margin-top: 8px; font-size: 16px; overflow-x: clip; }
+.table > :is(label, span) { position: relative; padding: 12px 0; font-weight: 400; }
+/* A line across both columns. */
+.table > :is(label, span)::before {
+  content: ""; position: absolute; top: 0; left: 0; width: 100vw; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
+}
+.table > :is(select, button, kbd, input) { justify-self: end; }
+.table > :is(select, button) { padding: 7px 12px; font-size: 15px; max-width: 236px; }
+.table > .note { grid-column: 1 / -1; margin: -6px 0 12px; }
+kbd { padding: 3px 10px; font: 600 14px system-ui, sans-serif; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; }
+.switch {
+  appearance: none; position: relative; width: 48px; height: 28px; margin: 0; padding: 0; border-radius: 99px; cursor: pointer;
+}
+.switch::before {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--line); transition: left .15s;
+}
+.switch:checked { background: var(--live); border-color: var(--live); }
+.switch:checked::before { left: 23px; background: var(--on-live); }
+
+/* ---- Practice mode's list ---- */
 ul { list-style: none; padding: 0; }
 li { margin: 10px 0; padding: 10px 14px; overflow-wrap: anywhere; background: var(--panel); border-radius: 8px; }
 li p { margin: 0; font-size: 19px; }
 li .live { color: var(--soft); font-size: 16px; }
+li label { display: block; margin: 14px 0 6px; }
 li input { width: 100%; margin-top: 6px; background: var(--bg); }
 li button { background: var(--bg); padding: 6px 14px; }
 li button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
-details { margin-top: 20px; }
-summary { cursor: pointer; color: var(--soft); }

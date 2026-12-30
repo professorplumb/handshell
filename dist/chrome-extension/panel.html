@@ -9,24 +9,47 @@
 <body>
   <header>
     <h1>Handshell</h1>
+    <button id="help" class="help" popovertarget="guide">How to use</button>
     <p id="site" class="link on"></p>
   </header>
 
+  <section id="guide" class="guide" popover aria-labelledby="guide-title">
+    <h2 id="guide-title">How to use Handshell</h2>
+    <ol>
+      <li>Turn on the camera, then signing.</li>
+      <li>Sign your message, then lower your hands.</li>
+      <li>Check the English. It goes when the countdown ends, or you can use a gesture:</li>
+    </ol>
+    <ul>
+      <li><i>👍</i> Send it now</li>
+      <li><i>👎</i> Cancel it</li>
+      <li><i>☝️</i> Edit: sign a correction</li>
+      <li><i>✋</i> Add more: sign the rest</li>
+    </ul>
+    <p>Hold the gesture until you're told to <strong>lower your hand</strong>. That's when it counts.</p>
+    <p><strong>Hands-free on and off:</strong> hold one finger on the target in either top corner of the picture for a second.</p>
+    <div class="row">
+      <a class="button" href="https://github.com/professorplumb/handshell#signing" target="_blank" rel="noopener">Full guide</a>
+      <button class="primary" popovertarget="guide">Got it</button>
+    </div>
+  </section>
+
   <main>
     <section id="setup" hidden>
-      <h2>Get started</h2>
+      <h2>Sign to your AI agent in ASL</h2>
+      <p>Handshell turns your signing into English. You check it before it's sent.</p>
       <p id="setup-message" class="message" role="alert"></p>
       <form id="invite-form">
-        <label for="invite">Testers: invite code</label>
+        <label for="invite">I have an invite code</label>
         <div class="row">
           <input id="invite" autocomplete="off" spellcheck="false" required>
           <button class="primary">Use code</button>
         </div>
-        <p class="note">Use the code we sent you. It is remembered on this computer.</p>
+        <p class="note">Remembered on this computer.</p>
       </form>
       <p class="or">or</p>
       <form id="key-form">
-        <label for="key">Judges: Sign-Speak API key</label>
+        <label for="key">I have a Sign-Speak API key</label>
         <div class="row">
           <input id="key" type="password" autocomplete="off" placeholder="s8k_sk_..." required>
           <button class="primary">Use key</button>
@@ -37,64 +60,86 @@
 
     <section id="studio" hidden>
       <section id="intro-card" class="card" hidden>
-        <button id="close-intro" class="close" aria-label="Close" title="Close">×</button>
-        <h2>Start here</h2>
-        <p>Send this once in each chat, so <span class="agent"></span> knows what to expect.</p>
-        <textarea id="intro" rows="4" readonly aria-label="Introduction"></textarea>
-        <div class="row"><button id="add-intro" class="primary">Put in chat</button></div>
-        <p class="note">This will be added to your first message unless you close it.</p>
+        <div class="line">
+          <p>Your first message includes a note for <span class="agent"></span>.</p>
+          <button id="view-intro" aria-expanded="false" aria-controls="intro-more">View</button>
+          <button id="close-intro">Don't add</button>
+        </div>
+        <div id="intro-more" hidden>
+          <textarea id="intro" rows="5" readonly aria-label="Note"></textarea>
+          <p class="note">It explains that your messages are translated signing. You can also send it by itself first.</p>
+          <button id="add-intro"></button>
+        </div>
       </section>
 
-      <div class="camera" id="camera">
-        <video id="video" autoplay muted playsinline></video>
-        <p id="status" class="status" role="status"></p>
+      <div class="stage" id="camera">
+        <div class="picture" id="picture">
+          <video id="video" autoplay muted playsinline></video>
+          <div class="start">
+            <button id="start-camera" class="primary">Turn on camera</button>
+            <p>Then turn on signing.</p>
+          </div>
+        </div>
+        <div class="strip" id="strip">
+          <p id="status" role="status"></p>
+          <p id="countdown"></p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <p id="tip" class="tip"></p>
+        <div id="review" class="gestures" hidden>
+          <button id="cancel"><i aria-hidden="true">👎</i><b>Cancel</b></button>
+          <button id="edit"><i aria-hidden="true">☝️</i><b>Edit</b></button>
+          <button id="add"><i aria-hidden="true">✋</i><b>Add more</b></button>
+          <button id="send" class="primary"><i aria-hidden="true">👍</i><b>Send</b></button>
+        </div>
       </div>
 
       <div id="controls" class="controls"></div>
 
       <label for="text" id="text-label">Your message</label>
       <textarea id="text" rows="3" placeholder="Your translation appears here."></textarea>
+      <p id="other" class="note other" hidden></p>
 
-      <div id="review" hidden>
-        <div class="bar"><progress id="bar" max="1" value="0" aria-label="Time until it is added"></progress></div>
-        <p id="countdown"></p>
-        <div class="row">
-          <button id="cancel">Cancel</button>
-          <button id="send" class="primary">Add now</button>
-        </div>
-        <p id="other" class="note" hidden></p>
+      <div id="review-setting" class="slider" hidden>
+        <label for="seconds">Time to check it</label>
+        <input id="seconds" type="range" min="3" max="30">
+        <output id="seconds-value" for="seconds"></output>
       </div>
 
       <p id="message" class="message" role="status"></p>
 
-      <details>
+      <details class="settings">
         <summary>Settings</summary>
-        <label class="check"><input id="auto-send" type="checkbox"> Send messages automatically</label>
-        <p class="note">When the countdown ends, Handshell also presses Send in the chat. Check the site's rules on automated use first.</p>
-        <label for="model">IRIS model</label>
-        <select id="model"></select>
-        <p class="note">Glimpse can't be chosen, because it can't tell when signing starts and stops. It always does the live text.</p>
-        <label for="pause">Pause that ends a phrase</label>
-        <select id="pause">
-          <option value="0">Short</option>
-          <option value="1000">Medium</option>
-          <option value="2000">Long</option>
-        </select>
-        <p class="note">Choose a longer pause if your phrases get cut off.</p>
-        <div id="review-setting" hidden>
-        <label for="seconds">Time to review each message</label>
-        <select id="seconds">
-          <option value="3">3 seconds</option>
-          <option value="5">5 seconds</option>
-          <option value="10">10 seconds</option>
-        </select>
-          <p class="note">Esc cancels a message.</p>
+        <div class="table">
+          <label for="auto-send">Send messages automatically</label>
+          <input id="auto-send" type="checkbox" role="switch" class="switch">
+          <p class="note">Handshell also presses Send in the chat. Check the site's rules on automated use first.</p>
+          <label for="pause">Wait after you stop signing before the countdown starts</label>
+          <select id="pause">
+            <option value="0">Short</option>
+            <option value="1000">Medium</option>
+            <option value="2000">Long</option>
+          </select>
+          <p class="note">Choose a longer wait if your sentences get cut off.</p>
+          <span>Turn signing on or off</span>
+          <kbd>Spacebar</kbd>
+          <span>Cancel a message</span>
+          <kbd>Esc</kbd>
         </div>
-        <p class="note">Spacebar turns signing on and off.</p>
-        <div class="row">
-          <button id="save-log">Download test log</button>
-          <button id="forget">Change code or key</button>
-        </div>
+        <details>
+          <summary>Advanced</summary>
+          <div class="table">
+            <label for="model">IRIS model</label>
+            <select id="model"></select>
+            <p class="note">Glimpse can't be chosen, because it can't tell when signing starts and stops. It always does the live text.</p>
+            <span>Test log</span>
+            <button id="save-log">Download</button>
+            <span>Invite code or API key</span>
+            <button id="forget">Change</button>
+          </div>
+        </details>
         <p class="note">Powered by the <a href="https://www.sign-speak.com" target="_blank" rel="noopener">Sign-Speak API</a></p>
       </details>
     </section>

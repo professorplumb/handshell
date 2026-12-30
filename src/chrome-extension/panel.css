@@ -1,9 +1,10 @@
 @import '../common/style.css';
 
-.check { display: flex; align-items: center; gap: 10px; }
-.check input { width: 22px; height: 22px; accent-color: var(--accent); }
-.card { padding: 4px 14px 12px; margin-bottom: 16px; border: 1px solid var(--accent); border-radius: 12px; }
-.card { position: relative; }
-.card .close { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; padding: 0; border: 0; background: none; font-size: 22px; line-height: 1; }
-.card h2 { margin: 8px 0; }
-.card textarea { font-size: 14px; }
+/* The note that explains Handshell to the assistant, on one line until it's opened. */
+.card { padding: 8px 12px; margin-bottom: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.card p { margin: 0; }
+.card .line { display: flex; align-items: center; gap: 8px; }
+.card .line p { flex: 1; }
+.card button { padding: 6px 10px; white-space: nowrap; }
+.card textarea { margin-top: 10px; font-size: 14px; background: var(--bg); }
+.card .note { margin: 6px 0 8px; }

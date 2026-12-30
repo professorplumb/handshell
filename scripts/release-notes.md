@@ -14,10 +14,9 @@ Sign to Claude, ChatGPT or Gemini in ASL. You need Google Chrome on a computer w
 1. Open a chat on claude.ai, chatgpt.com or gemini.google.com.
 2. Click the hand symbol in or beside the chat box. Handshell opens at the side.
 3. Enter your invite code or API key.
-4. Click **Put in chat**, then send that message. It tells the assistant what to expect.
-5. Click the **Signing** button. The first time, allow the camera in the tab that opens.
-6. Wait for **Ready for signing**, then sign. When you stop, a short countdown starts, and then your message goes in the chat box. During the countdown, thumbs up adds it now, thumbs down cancels, index finger up lets you sign a correction, and any other raised hand lets you add more.
-7. Press Send in the chat.
+4. Click **Turn on camera**. The first time, allow the camera in the tab that opens. Then click **Signing**.
+5. Wait for **Ready for signing**, then sign. When you stop, a short countdown starts, and then your message goes in the chat box. During the countdown, thumbs up puts it there now, thumbs down cancels, index finger up lets you sign a correction, and any other raised hand lets you add more.
+6. Press Send in the chat.
 
 ## Update an older version
 
@@ -27,4 +26,4 @@ Sign to Claude, ChatGPT or Gemini in ASL. You need Google Chrome on a computer w
 
 ## If something goes wrong
 
-Before you close Handshell, open **Settings** and click **Download test log**. Send us that file and say what happened. It includes your translated messages, but no video, codes or keys.
+Before you close Handshell, open **Settings**, then **Advanced**, and download the test log. Send us that file and say what happened. It includes your translated messages, but no video, codes or keys.
