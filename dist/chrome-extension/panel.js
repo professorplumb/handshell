@@ -4237,18 +4237,23 @@ var DEFAULT_SECONDS = 10;
 function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeOther, send }) {
   let done = "";
   let doneTimer;
-  function lowerHand() {
-    if (hands2.held?.progress !== 1 || hands2.held.target === "hand") return "Paused while your hand is up";
-    const [picture, name] = $(hands2.held.target).children;
-    return `${picture.textContent} ${name.textContent}: lower your hand`;
+  function holding() {
+    const { target } = hands2.held ?? {};
+    if (!target || target === "hand") return "Paused while your hand is up";
+    const [picture, name] = $(target).children;
+    return `${picture.textContent} ${name.textContent}`;
   }
   const NOTES = {
     countdown: (left) => `${action()} in ${left}`,
-    raised: lowerHand,
+    raised: holding,
     editing: () => app2.state === "listening" ? "Sign your correction" : "",
     waiting: () => ({ reviewing: "Paused. Choose what to do.", listening: "Ready. Sign more." })[app2.state] ?? "",
     sent: () => `${action()}...`
   };
+  function rowFor(state, hasMessage) {
+    if (state === "reviewing") return "review";
+    return hasMessage && state !== "reading" ? "waiting" : "tip";
+  }
   function draw(review2) {
     const { phase, shown, left, seconds } = review2;
     if ($("text").value !== shown) {
@@ -4256,10 +4261,8 @@ function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeO
       $("text").scrollTop = $("text").scrollHeight;
     }
     $("text").readOnly = phase === "reading";
-    $("review").hidden = !(phase in NOTES);
-    $("tip").hidden = phase in NOTES;
-    $("cancel").disabled = $("send").disabled = phase === "sent";
-    $("edit").disabled = $("add").disabled = app2.state !== "reviewing";
+    const row = rowFor(app2.state, !!review2.text);
+    for (const id of ["review", "waiting", "tip"]) $(id).hidden = id !== row;
     $("strip").style.setProperty("--left", phase === "countdown" ? left / seconds : 1);
     $("other").hidden = !describeOther || !review2.other || phase === "reading";
     $("other").textContent = describeOther?.(review2.other) ?? "";
@@ -4294,7 +4297,7 @@ function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeO
     if (app2.state === "reviewing") review.hold();
   };
   $("text").oninput = () => review.edit($("text").value);
-  for (const button of $("review").children) {
+  for (const button of document.querySelectorAll("#review button, #waiting button")) {
     button.onpointerdown = () => review.hold();
     button.onkeydown = (e2) => {
       if (e2.key === " ") review.hold();
@@ -4305,8 +4308,8 @@ function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeO
     say2("Message canceled.");
   };
   const sendNow = () => review.send();
-  $("cancel").onclick = cancel;
-  $("send").onclick = sendNow;
+  $("cancel").onclick = $("waiting-cancel").onclick = cancel;
+  $("send").onclick = $("waiting-send").onclick = sendNow;
   $("edit").onclick = () => app2.dispatch("edit");
   $("add").onclick = () => app2.dispatch("add");
   Object.assign(hands2.commands, { cancel, send: sendNow });
@@ -4322,7 +4325,7 @@ function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeO
   };
   showSeconds();
   document.addEventListener("keydown", (e2) => {
-    if (e2.key === "Escape" && !$("review").hidden) $("cancel").click();
+    if (e2.key === "Escape" && rowFor(app2.state, !!review.text) !== "tip") cancel();
   });
 }
 
@@ -4476,8 +4479,7 @@ var Camera = class {
 var SHAPES = { Thumb_Up: "send", Thumb_Down: "cancel", Pointing_Up: "edit" };
 var CORNER = { width: 0.16, height: 0.2 };
 var QUIET_MS = 300;
-var CORNER_MS = 1e3;
-var GESTURE_MS = 500;
+var HOLD_MS = 1e3;
 var GONE_MS = 350;
 var MIN_SCORE = 0.6;
 var RAISED_ABOVE = 0.65;
@@ -4490,7 +4492,6 @@ function isPointing(points, aspect) {
   const isOut = (tip) => fromWrist(tip) > fromWrist(tip - 2) * 1.1;
   return isOut(8) && ![12, 16, 20].some(isOut);
 }
-var needed = (target) => target === "hand" ? CORNER_MS : GESTURE_MS;
 var HandReader = class {
   #hold = null;
   // { target, since, seen, side }
@@ -4501,10 +4502,11 @@ var HandReader = class {
   #isRaised = false;
   #wasLowered = false;
   // Since the review began.
+  /** When the last command's handshape was last seen, so it's never translated. */
+  gestureSeen = -Infinity;
   /**
-   * @param onCommand 'hand' as soon as the corner is held long enough.
-   *   'send', 'cancel', 'edit' or 'add' when a held gesture is let go, like a
-   *   button. So the gesture is over before anything is translated again.
+   * @param onCommand 'hand', 'send', 'cancel', 'edit' or 'add', as soon as it
+   *   has been held long enough. The hand may stay up after that: see `gestureSeen`.
    */
   constructor({ onCommand, onRaised, onHold = () => {
   } }) {
@@ -4515,11 +4517,8 @@ var HandReader = class {
     const isNew = isReviewing !== this.#isReviewing;
     this.#isReviewing = isReviewing;
     const side = hands2.map((hand) => sideOf(hand)).find(Boolean);
-    let target = side ? "hand" : null;
-    if (!target && isReviewing) {
-      const hand = hands2.find(({ shape, score }) => SHAPES[shape] && score >= MIN_SCORE);
-      if (hand) target = SHAPES[hand.shape];
-    }
+    const shape = SHAPES[hands2.find(({ shape: shape2, score }) => SHAPES[shape2] && score >= MIN_SCORE)?.shape];
+    let target = side ? "hand" : isReviewing && shape || null;
     if (isNew) {
       if (this.#hold && this.#hold.target !== "hand") this.#hold = null;
       this.#isRaised = this.#wasLowered = false;
@@ -4528,8 +4527,8 @@ var HandReader = class {
     this.#watchRaised(now, hands2, isReviewing && target);
     if (!target && isReviewing && this.#raisedSeen === now && this.#wasLowered) target = "add";
     if (this.#used) {
-      if (target === this.#used.target) {
-        this.#used.seen = now;
+      if ((target ?? shape) === this.#used.target) {
+        this.#used.seen = this.gestureSeen = now;
         target = null;
       } else if (now - this.#used.seen > GONE_MS) this.#used = null;
     }
@@ -4542,7 +4541,7 @@ var HandReader = class {
   }
   #progress({ target, since, seen }) {
     const quiet = target === "hand" ? QUIET_MS : 0;
-    return Math.min(1, Math.max(0, seen - since - quiet) / (needed(target) - quiet));
+    return Math.min(1, Math.max(0, seen - since - quiet) / (HOLD_MS - quiet));
   }
   /** A command stops the clock too, however low the hand is. */
   #watchRaised(now, hands2, target) {
@@ -4555,20 +4554,17 @@ var HandReader = class {
     this.onRaised(isRaised);
   }
   #follow(now, target, side) {
-    const hold = this.#hold;
+    let hold = this.#hold;
     if (target === "add" && hold && hold.target !== "add") target = null;
     if (hold && target === hold.target) hold.seen = now;
-    else if (hold && (target || now - hold.seen > GONE_MS)) {
-      this.#hold = null;
-      const isDone = hold.seen - hold.since >= needed(hold.target) && !(hold.target === "add" && target);
-      if (isDone) return this.onCommand(hold.target);
+    else if (target || hold && now - hold.seen > GONE_MS) {
+      hold = this.#hold = target && { target, side, since: now, seen: now };
     }
-    if (target && !this.#hold) this.#hold = { target, side, since: now, seen: now };
-    if (this.#hold?.target === "hand" && now - this.#hold.since >= CORNER_MS) {
-      this.#hold = null;
-      this.#used = { target: "hand", seen: now };
-      this.onCommand("hand");
-    }
+    if (!hold || hold.seen - hold.since < HOLD_MS) return;
+    this.#hold = null;
+    this.#used = { target: hold.target, seen: now };
+    this.gestureSeen = now;
+    this.onCommand(hold.target);
   }
   /** The camera went off. */
   reset() {
@@ -4645,6 +4641,10 @@ var Hands = class {
       this.#reader.reset();
     });
   }
+  /** See HandReader. */
+  get gestureSeen() {
+    return this.#reader.gestureSeen;
+  }
   #schedule(ms2) {
     const timer = this.#timer = setTimeout(async () => {
       try {
@@ -4711,7 +4711,6 @@ function showHands(app2) {
       for (const id of GESTURES) {
         const progress = held?.target === id ? held.progress : 0;
         $3(id).style.setProperty("--hold", progress);
-        $3(id).classList.toggle("held", progress === 1);
       }
     }
   };
@@ -4858,6 +4857,7 @@ var VIDEO_CHECK_MS = 2e3;
 var MAX_STILL_CHECKS = 3;
 var PREROLL_MS = 2500;
 var SETTLE_MS = 1500;
+var GESTURE_GAP_MS = 400;
 var FALSE_START = /^\s*captioned by(\s+asl\S*)?\W*$/i;
 var clean = (text) => FALSE_START.test(text) ? "" : text;
 var Session = class {
@@ -4870,7 +4870,7 @@ var Session = class {
   #hands;
   #run = null;
   /** `hands` reads gestures. Without it, any signing adds to the message at once. */
-  constructor(app2, { camera, mint, log, pauseMs, hands: hands2 = { isWorking: false }, connect = (options) => new SignSpeak(options) }) {
+  constructor(app2, { camera, mint, log, pauseMs, hands: hands2 = { isWorking: false, gestureSeen: -Infinity }, connect = (options) => new SignSpeak(options) }) {
     this.#app = app2;
     this.#camera = camera;
     this.#mint = mint;
@@ -4998,7 +4998,7 @@ var Session = class {
       case "sign_activity_detection.activity":
         run.isSigning = event.state === "signing";
         if (this.#app.state === "reviewing") return this.#addWithoutGestures(run);
-        if (run.isSettling) return run.isSigning || this.#settled(run);
+        if (run.isSettling) return run.isSigning || this.#isGesturing() || this.#settled(run);
         return run.isSigning ? this.#begin(run) : this.#pause(run);
       case "slr.transcript.delta":
         run.live = clean(event.text);
@@ -5025,12 +5025,19 @@ var Session = class {
     if (!hadGesture) return run.isSigning && this.#begin(run);
     run.stoppedAt = performance.now();
     run.isSettling = true;
-    this.#timer(run, "settle", SETTLE_MS, () => {
-      if (run.isSigning) {
-        run.isSettling = false;
-        this.#begin(run);
-      } else this.#settled(run);
-    });
+    const check = () => {
+      const seen = this.#hands.gestureSeen;
+      run.stoppedAt = Math.max(run.stoppedAt, seen);
+      const left = seen + SETTLE_MS - performance.now();
+      if (left > 0) return this.#timer(run, "settle", left, check);
+      if (!run.isSigning) return this.#settled(run);
+      run.isSettling = false;
+      this.#begin(run);
+    };
+    this.#timer(run, "settle", SETTLE_MS, check);
+  }
+  #isGesturing() {
+    return performance.now() - this.#hands.gestureSeen < GESTURE_GAP_MS;
   }
   /** The hands are down. The next phrase never reaches back into the gesture. */
   #settled(run) {
@@ -5238,6 +5245,7 @@ function startSetup({ useInvite, useKey, forget, turnOff: turnOff2 }) {
 var NAME = "introduced";
 var MAX_CHATS = 300;
 function chatId(url) {
+  if (!URL.canParse(url)) return null;
   const { origin, pathname } = new URL(url);
   return /\/[0-9a-f-]{12,}\/?$/i.test(pathname) ? origin + pathname.replace(/\/$/, "") : null;
 }
@@ -5348,7 +5356,7 @@ var lastButton;
 var isSending = () => $5("auto-send").checked;
 $5("auto-send").checked = localStorage.getItem("auto-send") === "yes";
 function showAutoSend() {
-  $5("send").querySelector("b").textContent = isSending() ? "Send" : "Put in chat";
+  for (const name of [$5("send").querySelector("b"), $5("waiting-send")]) name.textContent = isSending() ? "Send" : "Put in chat";
   $5("add-intro").textContent = isSending() ? "Send to chat" : "Put in chat";
 }
 $5("auto-send").onchange = () => {

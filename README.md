@@ -106,7 +106,7 @@ codex plugin add handshell@handshell
 3. When you pause, a 10-second countdown starts. To change its length, move the **Time to check it** slider. Do nothing to let the message go, or use a [gesture](#gestures) or the buttons. You can also click in the text to fix it by typing, then press the send button.
 4. Turn signing off when you're done, the same way you turned it on. While it's off, no video is sent.
 
-In **Settings** you can change how long Handshell ASL waits after you stop signing before the countdown starts. The IRIS model and your code or key are under **Advanced**. For a reminder of all this, click **How to use** at the top of the window.
+In **Settings** you can add a short wait after you stop signing, in case your sentences get cut off. The shortcuts are listed there too. The IRIS model and your code or key are under **Advanced**. For a reminder of all this, click **How to use** at the top of the window.
 
 ### Gestures
 
@@ -123,8 +123,7 @@ Once the camera is on, you can sign and send without touching the computer. Gest
 | ☝️ Index finger up | Edits it. After "[Edit]" appears, sign your correction, such as "I meant settings, not service." |
 | ✋ Any other raised hand | Adds more. Sign the rest of your message. |
 
-1. Hold the gesture for about half a second, until its name fills up and the bar under the picture says to **lower your hand**.
-2. Lower your hand. That's when it counts.
+Hold the gesture for one second, while its name fills up. Then carry on: you don't have to lower your hand first.
 
 - The countdown waits while your hands are up, and gestures are never translated.
 - After ☝️ or ✋, the message waits until you sign something. Then the countdown starts again.

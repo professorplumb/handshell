@@ -16,19 +16,29 @@ function setup(isReviewing = true) {
   return { commands, raised, reader, see, review: is => { isReviewing = is } }
 }
 
-test('a held handshape counts once, when it is let go', () => {
+test('a held handshape counts once, while it is still up', () => {
   for (const [shape, command] of [['Thumb_Up', 'send'], ['Thumb_Down', 'cancel'], ['Pointing_Up', 'edit']]) {
-    const { commands, see } = setup()
-    see(2000, hand(shape))
+    const { commands, reader, see, review } = setup()
+    see(900, hand(shape))
     assert.deepEqual(commands, [])
-    see(500)
+    see(200, hand(shape))
     assert.deepEqual(commands, [command])
+    // It stays up after the review, and doesn't count again until it's made again.
+    review(false)
+    see(3000, hand(shape))
+    assert.equal(reader.gestureSeen, 4200)
+    review(true)
+    see(3000, hand(shape))
+    assert.deepEqual(commands, [command])
+    see(500)
+    see(1100, hand(shape))
+    assert.deepEqual(commands, [command, command])
   }
 })
 
 test('a short, uncertain or unknown handshape does nothing', () => {
   const { commands, see } = setup()
-  see(400, hand('Thumb_Up'))
+  see(900, hand('Thumb_Up'))
   see(500)
   see(2000, hand('Thumb_Up', { score: 0.4, y: 0.9 }))
   see(2000, hand('Victory', { y: 0.9 }))
@@ -38,10 +48,9 @@ test('a short, uncertain or unknown handshape does nothing', () => {
 
 test('losing the hand for a moment does not start over', () => {
   const { commands, see } = setup()
-  see(300, hand('Thumb_Up'))
+  see(500, hand('Thumb_Up'))
   see(100)
-  see(300, hand('Thumb_Up'))
-  see(500)
+  see(500, hand('Thumb_Up'))
   assert.deepEqual(commands, ['send'])
 })
 
@@ -59,8 +68,7 @@ test('the last sign of a phrase is not a command until it is made again', () => 
   see(3000, hand('Thumb_Up'))
   see(500)
   assert.deepEqual(commands, [])
-  see(1000, hand('Thumb_Up'))
-  see(500)
+  see(1100, hand('Thumb_Up'))
   assert.deepEqual(commands, ['send'])
 })
 
@@ -101,12 +109,12 @@ test('raised hands are noticed during the review only, and resting hands are not
   assert.deepEqual(raised, [true, false, true])
 })
 
-test('raised hands ask to add more, once they are lowered', () => {
+test('raised hands ask to add more', () => {
   const { commands, see } = setup()
   see(500)
-  see(3000, hand('None'))
+  see(900, hand('None'))
   assert.deepEqual(commands, [])
-  see(500, hand('None', { y: 0.9 }))
+  see(200, hand('None'))
   assert.deepEqual(commands, ['add'])
 })
 
@@ -117,18 +125,15 @@ test('hands still up from the phrase must come down before they can add', () => 
   see(3000, hand('None'))
   see(500)
   assert.deepEqual(commands, [])
-  see(1000, hand('None'))
-  see(500)
+  see(1100, hand('None'))
   assert.deepEqual(commands, ['add'])
 })
 
-test('a raised hand on its way to or from a handshape means the handshape', () => {
+test('a raised hand on its way to a handshape means the handshape', () => {
   const { commands, see } = setup()
   see(500)
-  see(1000, hand('None'))
-  see(1000, hand('Thumb_Up'))
-  see(200, hand('None'))
-  see(500)
+  see(600, hand('None'))
+  see(1100, hand('Thumb_Up'))
   assert.deepEqual(commands, ['send'])
 })
 

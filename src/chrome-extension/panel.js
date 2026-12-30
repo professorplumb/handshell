@@ -87,7 +87,7 @@ let lastButton
 const isSending = () => $('auto-send').checked
 $('auto-send').checked = localStorage.getItem('auto-send') === 'yes'
 function showAutoSend() {
-  $('send').querySelector('b').textContent = isSending() ? 'Send' : 'Put in chat'
+  for (const name of [$('send').querySelector('b'), $('waiting-send')]) name.textContent = isSending() ? 'Send' : 'Put in chat'
   $('add-intro').textContent = isSending() ? 'Send to chat' : 'Put in chat'
 }
 $('auto-send').onchange = () => {

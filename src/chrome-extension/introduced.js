@@ -6,8 +6,9 @@
 const NAME = 'introduced'
 const MAX_CHATS = 300
 
-/** A chat's own address, or null on a "new chat" page, which has no id yet. */
+/** A chat's own address, or null, as on a "new chat" page, which has no id yet. */
 export function chatId(url) {
+  if (!URL.canParse(url)) return null // A tab we have no access to.
   const { origin, pathname } = new URL(url)
   return /\/[0-9a-f-]{12,}\/?$/i.test(pathname) ? origin + pathname.replace(/\/$/, '') : null
 }

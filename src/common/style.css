@@ -138,16 +138,17 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   --hold: 0;
   display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 6px;
   color: var(--text); font-size: 16px; line-height: 1; white-space: nowrap;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent) calc(var(--hold) * 100%), transparent 0);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 60%, transparent) calc(var(--hold) * 100%), transparent 0);
 }
 .gestures b { font-weight: 500; }
 .gestures i { font-style: normal; font-size: 21px; }
-.gestures button.held { background: var(--accent); color: var(--on-accent); }
 /* If hands can't be read, these are ordinary buttons. */
 .gestures.no-gestures { grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0; border: 0; }
 .gestures.no-gestures button { justify-content: center; padding: 4px; font-size: 14px; background: var(--panel); border: 1px solid var(--line); }
 .gestures.no-gestures button.primary { background: var(--action); color: var(--on-action); }
 .gestures.no-gestures i { display: none; }
+
+.waiting { align-items: center; margin: 0; }
 
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .toggle { display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; border-radius: 24px; padding: 0 12px; }
@@ -178,6 +179,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .guide ol li { margin: 4px 0; padding: 0; background: none; }
 .guide ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
 .guide ul li { margin: 0; padding: 8px 10px; font-size: 15px; background: var(--bg); }
+.corners { display: flex; align-items: center; gap: 14px; }
+.corners svg { flex: 0 0 96px; }
+.corners .target { stroke: var(--review); stroke-width: 2.5; }
 .guide i { font-style: normal; font-size: 20px; }
 
 /* ---- Settings: names on the left, controls on the right ---- */
@@ -189,7 +193,10 @@ summary { cursor: pointer; color: var(--soft); font-weight: 600; }
 .table > :is(label, span)::before {
   content: ""; position: absolute; top: 0; left: 0; width: 100vw; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
 }
-.table > :is(select, button, kbd, input) { justify-self: end; }
+.table > :is(select, button, input, .keys) { justify-self: end; }
+.table > .keys { font-size: 14px; }
+.keys i { font-style: normal; font-size: 20px; vertical-align: -2px; }
+h3 { margin: 18px 0 0; font-size: 16px; }
 .table > :is(select, button) { padding: 7px 12px; font-size: 15px; max-width: 236px; }
 .table > .note { grid-column: 1 / -1; margin: -6px 0 12px; }
 kbd { padding: 3px 10px; font: 600 14px system-ui, sans-serif; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; }

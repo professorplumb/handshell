@@ -34,6 +34,10 @@ test('the introduction does not count as a signed message', () => {
   assert.ok(isMarked(`${INTRO_LINE} ${mark({ text: 'Fix it.' })}`))
 })
 
+test('a tab without an address has no chat to introduce', () => {
+  assert.equal(new Introduced({ getItem: () => null, setItem() {} }).has(), false)
+})
+
 test('chats that were introduced, or closed, stay that way', () => {
   const store = new Map()
   const storage = { getItem: name => store.get(name) ?? null, setItem: (name, value) => store.set(name, value) }

@@ -1,4 +1,4 @@
-/** The message, the countdown in the strip, and the four buttons that go with it. */
+/** The message, the countdown in the strip, and what can be done with the message. */
 import { Review } from './review.js'
 
 const $ = id => document.getElementById(id)
@@ -15,18 +15,30 @@ export function startReviewBox({ app, hands, say, action, describeOther, send })
   let done = '' // How the last message went, for a moment.
   let doneTimer
 
-  function lowerHand() {
-    if (hands.held?.progress !== 1 || hands.held.target === 'hand') return 'Paused while your hand is up'
-    const [picture, name] = $(hands.held.target).children
-    return `${picture.textContent} ${name.textContent}: lower your hand`
+  /** The gesture being held, or why the clock has stopped. */
+  function holding() {
+    const { target } = hands.held ?? {}
+    if (!target || target === 'hand') return 'Paused while your hand is up'
+    const [picture, name] = $(target).children
+    return `${picture.textContent} ${name.textContent}`
   }
-  // What the strip says. The buttons show in these phases only.
+  // What the strip says in each phase. In the others, it gives the app's state.
   const NOTES = {
     countdown: left => `${action()} in ${left}`,
-    raised: lowerHand,
+    raised: holding,
     editing: () => (app.state === 'listening' ? 'Sign your correction' : ''),
     waiting: () => ({ reviewing: 'Paused. Choose what to do.', listening: 'Ready. Sign more.' })[app.state] ?? '',
     sent: () => `${action()}...`,
+  }
+
+  /**
+   * The row under the picture depends on the app's state and on whether there is
+   * a message, and on nothing else. Gestures work in `reviewing` only, all four
+   * of them. In other states, a message waits, and only buttons can act on it.
+   */
+  function rowFor(state, hasMessage) {
+    if (state === 'reviewing') return 'review'
+    return hasMessage && state !== 'reading' ? 'waiting' : 'tip'
   }
 
   // Passed in, because the first call comes while `review` is still being made.
@@ -37,10 +49,8 @@ export function startReviewBox({ app, hands, say, action, describeOther, send })
       $('text').scrollTop = $('text').scrollHeight // The newest words.
     }
     $('text').readOnly = phase === 'reading'
-    $('review').hidden = !(phase in NOTES)
-    $('tip').hidden = phase in NOTES
-    $('cancel').disabled = $('send').disabled = phase === 'sent'
-    $('edit').disabled = $('add').disabled = app.state !== 'reviewing'
+    const row = rowFor(app.state, !!review.text)
+    for (const id of ['review', 'waiting', 'tip']) $(id).hidden = id !== row
     // Paused keeps a full bar: the countdown starts over.
     $('strip').style.setProperty('--left', phase === 'countdown' ? left / seconds : 1)
     $('other').hidden = !describeOther || !review.other || phase === 'reading'
@@ -74,14 +84,14 @@ export function startReviewBox({ app, hands, say, action, describeOther, send })
   $('text').onfocus = () => { if (app.state === 'reviewing') review.hold() }
   $('text').oninput = () => review.edit($('text').value)
   // A click counts only on release, so stop the clock as soon as a button is pressed.
-  for (const button of $('review').children) {
+  for (const button of document.querySelectorAll('#review button, #waiting button')) {
     button.onpointerdown = () => review.hold()
     button.onkeydown = e => { if (e.key === ' ') review.hold() }
   }
   const cancel = () => { review.cancel(); say('Message canceled.') }
   const sendNow = () => review.send()
-  $('cancel').onclick = cancel
-  $('send').onclick = sendNow
+  $('cancel').onclick = $('waiting-cancel').onclick = cancel
+  $('send').onclick = $('waiting-send').onclick = sendNow
   $('edit').onclick = () => app.dispatch('edit')
   $('add').onclick = () => app.dispatch('add')
   Object.assign(hands.commands, { cancel, send: sendNow })
@@ -95,6 +105,6 @@ export function startReviewBox({ app, hands, say, action, describeOther, send })
   }
   showSeconds()
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !$('review').hidden) $('cancel').click()
+    if (e.key === 'Escape' && rowFor(app.state, !!review.text) !== 'tip') cancel()
   })
 }

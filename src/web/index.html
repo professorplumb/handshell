@@ -18,18 +18,25 @@
   <section id="guide" class="guide" popover aria-labelledby="guide-title">
     <h2 id="guide-title">How to use Handshell ASL</h2>
     <ol>
-      <li>Turn on the camera, then signing.</li>
-      <li>Sign your message, then lower your hands.</li>
-      <li>Check the English. It goes when the countdown ends, or you can use a gesture:</li>
+      <li>Turn on the camera and signing.</li>
+      <li>Sign, then pause.</li>
+      <li>Check the English before the countdown ends. Or hold a gesture for one second:</li>
     </ol>
     <ul>
-      <li><i>👍</i> Send it now</li>
-      <li><i>👎</i> Cancel it</li>
-      <li><i>☝️</i> Edit: sign a correction</li>
-      <li><i>✋</i> Add more: sign the rest</li>
+      <li><i>👍</i> Send now</li>
+      <li><i>👎</i> Cancel</li>
+      <li><i>☝️</i> Edit</li>
+      <li><i>✋</i> Add more</li>
     </ul>
-    <p>Hold the gesture until you're told to <strong>lower your hand</strong>. That's when it counts.</p>
-    <p><strong>Hands-free on and off:</strong> hold one finger on the target in either top corner of the picture for a second.</p>
+    <div class="corners">
+      <svg viewBox="0 0 96 72" aria-hidden="true">
+        <rect x="2" y="2" width="92" height="68" rx="6"/>
+        <path class="target" d="M5 3a10 10 0 0 0 20 0M71 3a10 10 0 0 0 20 0M11 3a4 4 0 0 0 8 0M77 3a4 4 0 0 0 8 0"/>
+        <circle cx="44" cy="32" r="9"/>
+        <path d="M24 69v-8a13 13 0 0 1 13-13h14c10 0 15-3 19-11M76 34V14a3 3 0 0 1 6 0v14h4a4 4 0 0 1 4 4v5a9 9 0 0 1-9 9c-7 0-10-5-11-9"/>
+      </svg>
+      <p><strong>Signing on or off:</strong> point at a top corner for one second.</p>
+    </div>
     <div class="row">
       <a class="button" href="https://github.com/professorplumb/handshell#signing" target="_blank" rel="noopener">Full guide</a>
       <button class="primary" popovertarget="guide">Got it</button>
@@ -84,6 +91,10 @@
           <button id="edit"><i aria-hidden="true">☝️</i><b>Edit</b></button>
           <button id="add"><i aria-hidden="true">✋</i><b>Add more</b></button>
         </div>
+        <div id="waiting" class="row waiting" hidden>
+          <button id="waiting-cancel">Cancel</button>
+          <button id="waiting-send" class="primary">Send</button>
+        </div>
       </div>
 
       <div id="controls" class="controls"></div>
@@ -112,17 +123,27 @@
       <details class="settings">
         <summary>Settings</summary>
         <div class="table">
-          <label for="pause">Wait after you stop signing before the countdown starts</label>
+          <label for="pause">Extra wait after you stop signing</label>
           <select id="pause">
-            <option value="0">Short</option>
-            <option value="1000">Medium</option>
-            <option value="2000">Long</option>
+            <option value="0">Short (0 seconds)</option>
+            <option value="1000">Medium (1 second)</option>
+            <option value="2000">Long (2 seconds)</option>
           </select>
-          <p class="note">Choose a longer wait if your sentences get cut off.</p>
-          <span>Turn signing on or off</span>
-          <kbd>Spacebar</kbd>
-          <span>Cancel a message</span>
-          <kbd>Esc</kbd>
+          <p class="note">The translation starts after this. Choose a longer wait if your sentences get cut off.</p>
+        </div>
+        <h3>Shortcuts</h3>
+        <div class="table">
+          <span>Signing on or off</span>
+          <div class="keys"><kbd>Spacebar</kbd> or <i>☝️</i> in a top corner</div>
+          <span>Send</span>
+          <div class="keys"><i>👍</i></div>
+          <span>Cancel</span>
+          <div class="keys"><kbd>Esc</kbd> or <i>👎</i></div>
+          <span>Edit</span>
+          <div class="keys"><i>☝️</i></div>
+          <span>Add more</span>
+          <div class="keys"><i>✋</i></div>
+          <p class="note">Hold a gesture for one second. All but the corners work during the countdown only.</p>
         </div>
         <details>
           <summary>Advanced</summary>

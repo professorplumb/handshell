@@ -365,7 +365,7 @@ svg {
   background:
     linear-gradient(
       90deg,
-      color-mix(in srgb, var(--accent) 45%, transparent) calc(var(--hold) * 100%),
+      color-mix(in srgb, var(--accent) 60%, transparent) calc(var(--hold) * 100%),
       transparent 0);
 }
 .gestures b {
@@ -374,10 +374,6 @@ svg {
 .gestures i {
   font-style: normal;
   font-size: 21px;
-}
-.gestures button.held {
-  background: var(--accent);
-  color: var(--on-accent);
 }
 .gestures.no-gestures {
   grid-template-columns: repeat(4, 1fr);
@@ -398,6 +394,10 @@ svg {
 }
 .gestures.no-gestures i {
   display: none;
+}
+.waiting {
+  align-items: center;
+  margin: 0;
 }
 .controls {
   display: grid;
@@ -518,6 +518,18 @@ svg {
   font-size: 15px;
   background: var(--bg);
 }
+.corners {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.corners svg {
+  flex: 0 0 96px;
+}
+.corners .target {
+  stroke: var(--review);
+  stroke-width: 2.5;
+}
 .guide i {
   font-style: normal;
   font-size: 20px;
@@ -552,8 +564,20 @@ summary {
   width: 100vw;
   border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
 }
-.table > :is(select, button, kbd, input) {
+.table > :is(select, button, input, .keys) {
   justify-self: end;
+}
+.table > .keys {
+  font-size: 14px;
+}
+.keys i {
+  font-style: normal;
+  font-size: 20px;
+  vertical-align: -2px;
+}
+h3 {
+  margin: 18px 0 0;
+  font-size: 16px;
 }
 .table > :is(select, button) {
   padding: 7px 12px;

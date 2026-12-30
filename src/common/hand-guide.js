@@ -41,7 +41,6 @@ export function showHands(app) {
       for (const id of GESTURES) {
         const progress = held?.target === id ? held.progress : 0
         $(id).style.setProperty('--hold', progress)
-        $(id).classList.toggle('held', progress === 1)
       }
     },
   }

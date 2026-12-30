@@ -16,9 +16,11 @@ const MAX_STILL_CHECKS = 3
 // Video from just before signing was noticed, so the first sign isn't lost.
 // Sign-Speak's own automatic start appeared to use about this much.
 const PREROLL_MS = 2500
-// After a gesture, Sign-Speak goes on seeing the hand's way down as signing for
-// about a second. Signing that lasts longer than this is real.
+// After a gesture is over, Sign-Speak goes on seeing the hand's way down as signing
+// for about a second. Signing that lasts longer than this is real.
 const SETTLE_MS = 1500
+// The hand detector looks more often than this.
+const GESTURE_GAP_MS = 400
 
 // Before it has seen enough signing, the model sometimes gives a caption credit.
 const FALSE_START = /^\s*captioned by(\s+asl\S*)?\W*$/i
@@ -42,7 +44,7 @@ export class Session {
   #run = null
 
   /** `hands` reads gestures. Without it, any signing adds to the message at once. */
-  constructor(app, { camera, mint, log, pauseMs, hands = { isWorking: false }, connect = options => new SignSpeak(options) }) {
+  constructor(app, { camera, mint, log, pauseMs, hands = { isWorking: false, gestureSeen: -Infinity }, connect = options => new SignSpeak(options) }) {
     this.#app = app
     this.#camera = camera
     this.#mint = mint
@@ -181,7 +183,7 @@ export class Session {
       case 'sign_activity_detection.activity':
         run.isSigning = event.state === 'signing'
         if (this.#app.state === 'reviewing') return this.#addWithoutGestures(run)
-        if (run.isSettling) return run.isSigning || this.#settled(run)
+        if (run.isSettling) return run.isSigning || this.#isGesturing() || this.#settled(run)
         return run.isSigning ? this.#begin(run) : this.#pause(run)
       case 'slr.transcript.delta':
         run.live = clean(event.text)
@@ -212,13 +214,22 @@ export class Session {
     if (!hadGesture) return run.isSigning && this.#begin(run)
     run.stoppedAt = performance.now()
     run.isSettling = true
-    this.#timer(run, 'settle', SETTLE_MS, () => {
+    const check = () => {
+      // The hand can stay up as long as it likes. None of that is translated.
+      const seen = this.#hands.gestureSeen
+      run.stoppedAt = Math.max(run.stoppedAt, seen)
+      const left = seen + SETTLE_MS - performance.now()
+      if (left > 0) return this.#timer(run, 'settle', left, check)
       // Sign-Speak won't say again that signing started, if it never stopped.
-      if (run.isSigning) {
-        run.isSettling = false
-        this.#begin(run)
-      } else this.#settled(run)
-    })
+      if (!run.isSigning) return this.#settled(run)
+      run.isSettling = false
+      this.#begin(run)
+    }
+    this.#timer(run, 'settle', SETTLE_MS, check)
+  }
+
+  #isGesturing() {
+    return performance.now() - this.#hands.gestureSeen < GESTURE_GAP_MS
   }
 
   /** The hands are down. The next phrase never reaches back into the gesture. */

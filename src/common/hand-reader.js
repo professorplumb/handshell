@@ -13,9 +13,7 @@ export const CORNER = { width: 0.16, height: 0.2 }
 
 // Signs can pass through a corner, so nothing shows at first.
 const QUIET_MS = 300
-export const CORNER_MS = 1000
-// Nothing is being signed during the review, so this can be shorter.
-export const GESTURE_MS = 500
+export const HOLD_MS = 1000
 // The detector can lose a hand for a frame or two.
 const GONE_MS = 350
 const MIN_SCORE = 0.6
@@ -39,7 +37,6 @@ export function isPointing(points, aspect) {
   const isOut = tip => fromWrist(tip) > fromWrist(tip - 2) * 1.1
   return isOut(8) && ![12, 16, 20].some(isOut)
 }
-const needed = target => (target === 'hand' ? CORNER_MS : GESTURE_MS)
 
 export class HandReader {
   #hold = null // { target, since, seen, side }
@@ -48,11 +45,12 @@ export class HandReader {
   #raisedSeen = -Infinity
   #isRaised = false
   #wasLowered = false // Since the review began.
+  /** When the last command's handshape was last seen, so it's never translated. */
+  gestureSeen = -Infinity
 
   /**
-   * @param onCommand 'hand' as soon as the corner is held long enough.
-   *   'send', 'cancel', 'edit' or 'add' when a held gesture is let go, like a
-   *   button. So the gesture is over before anything is translated again.
+   * @param onCommand 'hand', 'send', 'cancel', 'edit' or 'add', as soon as it
+   *   has been held long enough. The hand may stay up after that: see `gestureSeen`.
    */
   constructor({ onCommand, onRaised, onHold = () => {} }) {
     Object.assign(this, { onCommand, onRaised, onHold })
@@ -63,11 +61,8 @@ export class HandReader {
     const isNew = isReviewing !== this.#isReviewing
     this.#isReviewing = isReviewing
     const side = hands.map(hand => sideOf(hand)).find(Boolean)
-    let target = side ? 'hand' : null
-    if (!target && isReviewing) {
-      const hand = hands.find(({ shape, score }) => SHAPES[shape] && score >= MIN_SCORE)
-      if (hand) target = SHAPES[hand.shape]
-    }
+    const shape = SHAPES[hands.find(({ shape, score }) => SHAPES[shape] && score >= MIN_SCORE)?.shape]
+    let target = side ? 'hand' : (isReviewing && shape) || null
     if (isNew) {
       if (this.#hold && this.#hold.target !== 'hand') this.#hold = null
       this.#isRaised = this.#wasLowered = false
@@ -78,8 +73,9 @@ export class HandReader {
     // Hands that are still up from the phrase aren't asking for anything.
     if (!target && isReviewing && this.#raisedSeen === now && this.#wasLowered) target = 'add'
     if (this.#used) {
-      if (target === this.#used.target) {
-        this.#used.seen = now
+      // Outside the review, a handshape that was just used still has to go away.
+      if ((target ?? shape) === this.#used.target) {
+        this.#used.seen = this.gestureSeen = now
         target = null
       } else if (now - this.#used.seen > GONE_MS) this.#used = null
     }
@@ -93,7 +89,7 @@ export class HandReader {
 
   #progress({ target, since, seen }) {
     const quiet = target === 'hand' ? QUIET_MS : 0
-    return Math.min(1, Math.max(0, seen - since - quiet) / (needed(target) - quiet))
+    return Math.min(1, Math.max(0, seen - since - quiet) / (HOLD_MS - quiet))
   }
 
   /** A command stops the clock too, however low the hand is. */
@@ -108,22 +104,18 @@ export class HandReader {
   }
 
   #follow(now, target, side) {
-    const hold = this.#hold
-    // A handshape on its way down looks like any raised hand.
+    let hold = this.#hold
+    // The detector may lose the handshape for a moment, but still see the hand.
     if (target === 'add' && hold && hold.target !== 'add') target = null
     if (hold && target === hold.target) hold.seen = now
-    else if (hold && (target || now - hold.seen > GONE_MS)) {
-      this.#hold = null
-      // A raised hand that goes on to make a handshape meant the handshape.
-      const isDone = hold.seen - hold.since >= needed(hold.target) && !(hold.target === 'add' && target)
-      if (isDone) return this.onCommand(hold.target)
+    else if (target || (hold && now - hold.seen > GONE_MS)) {
+      hold = this.#hold = target && { target, side, since: now, seen: now }
     }
-    if (target && !this.#hold) this.#hold = { target, side, since: now, seen: now }
-    if (this.#hold?.target === 'hand' && now - this.#hold.since >= CORNER_MS) {
-      this.#hold = null
-      this.#used = { target: 'hand', seen: now }
-      this.onCommand('hand')
-    }
+    if (!hold || hold.seen - hold.since < HOLD_MS) return
+    this.#hold = null
+    this.#used = { target: hold.target, seen: now }
+    this.gestureSeen = now
+    this.onCommand(hold.target)
   }
 
   /** The camera went off. */

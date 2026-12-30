@@ -77,6 +77,11 @@ export class Hands {
     })
   }
 
+  /** See HandReader. */
+  get gestureSeen() {
+    return this.#reader.gestureSeen
+  }
+
   #schedule(ms) {
     const timer = (this.#timer = setTimeout(async () => {
       try {
