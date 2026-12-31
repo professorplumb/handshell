@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { SERVER, newToken, openCommands, pageUrl } from '../../common/link.js'
+import { placeCommand } from '../../common/place.js'
 import { INTRO, INTRO_ONLY, isMarked } from '../../common/prompt.js'
 import { Runs } from './runs.js'
 import { currentWindow } from './terminal.js'
@@ -25,6 +26,16 @@ function openPage(url) {
       return false
     }
   })
+}
+
+/** Where the window should go, or nothing if this system can't tell. */
+function findPlace() {
+  const [command, ...args] = placeCommand
+  try {
+    return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 })
+  } catch {
+    return ''
+  }
 }
 
 // Codex itself started this, so its path is the parent's. Any other `codex` might be another version.
@@ -49,7 +60,7 @@ function start() {
     stdio: 'ignore',
     env: { ...process.env, HANDSHELL_LINK: JSON.stringify({ server, token, session, id, codex: codexPath() }) },
   }).unref()
-  const url = pageUrl(server, token, 'codex')
+  const url = pageUrl(server, token, 'codex', findPlace())
   reply({
     systemMessage: openPage(url) ? 'Handshell ASL is open. Sign in its window.' : `Open this private link in Chrome: ${url}`,
     hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: `${INTRO}\n\n${INTRO_ONLY}` },

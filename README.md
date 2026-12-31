@@ -54,7 +54,7 @@ You can ignore the note about a `userConfig` option.
 **Use**
 
 1. Start `claude` in a terminal window that is not full screen.
-2. Type `/handshell`. A small window opens, connected to your session.
+2. Type `/handshell`. A small window opens beside your terminal, connected to your session.
 3. Enter your invite code or API key. A key has to be entered again in each new window.
 4. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Messages are sent to Claude Code when the countdown ends.
 
@@ -84,7 +84,7 @@ codex plugin add handshell@handshell
 
 1. Start `codex` in a terminal window that is not full screen.
 2. The first time, and after updates, Codex says that hooks need review. Choose **Trust all and continue**, or review them first. Handshell ASL can't start without them.
-3. Type `$handshell` and press Enter twice: once to pick it, once to send it. A small window opens, connected to your session.
+3. Type `$handshell` and press Enter twice: once to pick it, once to send it. A small window opens beside your terminal, connected to your session.
 4. Enter your invite code or API key. A key has to be entered again in each new window.
 5. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Messages are sent to Codex when the countdown ends.
 

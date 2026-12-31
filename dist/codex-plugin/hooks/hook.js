@@ -4,16 +4,58 @@ import { randomUUID } from "node:crypto";
 import { readFileSync as readFileSync2 } from "node:fs";
 import { basename as basename2, join as join2 } from "node:path";
 
+// src/common/place.js
+var WIDTH = 440;
+var HEIGHT = 860;
+function beside(terminal, screen, width, height) {
+  const right = screen.x + screen.width - (terminal.x + terminal.width);
+  const left = terminal.x - screen.x;
+  const isRight = right >= width || right >= left;
+  const clamp = (value, low, high) => Math.round(Math.max(low, Math.min(value, high)));
+  const tall = Math.min(Math.max(height, terminal.height), screen.height);
+  return [
+    clamp(isRight ? terminal.x + terminal.width : terminal.x - width, screen.x, screen.x + screen.width - width),
+    clamp(terminal.y, screen.y, screen.y + screen.height - tall),
+    width,
+    Math.round(tall)
+  ].join(",");
+}
+var SCRIPT = `
+ObjC.import('AppKit')
+ObjC.import('CoreGraphics')
+ObjC.bindFunction('CFMakeCollectable', ['id', ['void *']])
+${beside}
+const app = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier
+const windows = ObjC.deepUnwrap($.CFMakeCollectable($.CGWindowListCopyWindowInfo(17, 0)))
+// Full-screen terminals have a second, short window for the title bar.
+const { X: x, Y: y, Width: width, Height: height } = windows
+  .find(w => w.kCGWindowOwnerPID === app && w.kCGWindowLayer === 0 && w.kCGWindowBounds.Height > 100).kCGWindowBounds
+const all = $.NSScreen.screens.js
+// Screens are measured from the bottom of the first one.
+const bottom = all[0].frame.size.height
+const screens = all.map(({ visibleFrame: { origin, size } }) => (
+  { x: origin.x, y: bottom - origin.y - size.height, width: size.width, height: size.height }))
+const overlap = s => Math.max(0, Math.min(x + width, s.x + s.width) - Math.max(x, s.x))
+  * Math.max(0, Math.min(y + height, s.y + s.height) - Math.max(y, s.y))
+const screen = screens.sort((a, b) => overlap(b) - overlap(a))[0]
+beside({ x, y, width, height }, screen, ${WIDTH}, ${HEIGHT})
+`;
+var placeCommand = ["osascript", "-l", "JavaScript", "-e", SCRIPT];
+function parsePlace(text) {
+  const numbers = (text ?? "").trim().split(",").map(Number);
+  return numbers.length === 4 && numbers.every(Number.isInteger) ? numbers : null;
+}
+
 // src/common/link.js
 var SERVER = "https://handshell.onrender.com";
 function newToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
-var pageUrl = (server, token, agent) => `${server}/#pair=${token}&agent=${agent}`;
+var pageUrl = (server, token, agent, place = "") => `${server}/#pair=${token}&agent=${agent}${parsePlace(place) ? `&at=${place.trim()}` : ""}`;
 var openCommands = (url) => [
   // A small Chrome window with no tabs, beside the terminal.
-  ["open", "-na", "Google Chrome", "--args", `--app=${url}`, "--window-size=440,860"],
+  ["open", "-na", "Google Chrome", "--args", `--app=${url}`, `--window-size=${WIDTH},${HEIGHT}`],
   ["open", url],
   ["xdg-open", url]
 ];
@@ -141,6 +183,14 @@ function openPage(url) {
     }
   });
 }
+function findPlace() {
+  const [command, ...args] = placeCommand;
+  try {
+    return execFileSync2(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 3e3 });
+  } catch {
+    return "";
+  }
+}
 function codexPath() {
   try {
     const parent = execFileSync2("ps", ["-o", "comm=", "-p", String(process.ppid)], { encoding: "utf8" }).trim();
@@ -161,7 +211,7 @@ function start() {
     stdio: "ignore",
     env: { ...process.env, HANDSHELL_LINK: JSON.stringify({ server, token, session, id, codex: codexPath() }) }
   }).unref();
-  const url = pageUrl(server, token, "codex");
+  const url = pageUrl(server, token, "codex", findPlace());
   reply({
     systemMessage: openPage(url) ? "Handshell ASL is open. Sign in its window." : `Open this private link in Chrome: ${url}`,
     hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: `${INTRO}
