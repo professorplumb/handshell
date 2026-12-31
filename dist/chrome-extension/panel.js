@@ -4107,6 +4107,7 @@ var Review = class {
   // The person is typing or pressing a button.
   isRaised = false;
   isSent = false;
+  isLiveShown = true;
   #isEdit = false;
   // The next phrase is an edit.
   #state = "off";
@@ -4148,7 +4149,12 @@ var Review = class {
   }
   /** What the box shows: the message, and what is being signed now. */
   get shown() {
-    return this.live || this.#isEdit ? append(this.text, this.live, this.#isEdit) : this.text;
+    const live = this.isLiveShown ? this.live : "";
+    return live || this.#isEdit ? append(this.text, live, this.#isEdit) : this.text;
+  }
+  /** Something is being signed, and the live version of it is hidden. */
+  get isTranslating() {
+    return this.#state === "reading" && !this.isLiveShown;
   }
   /** The live version, if it says something different. */
   get other() {
@@ -4234,6 +4240,7 @@ var Review = class {
 var $ = (id) => document.getElementById(id);
 var DONE_MS = 1500;
 var DEFAULT_SECONDS = 10;
+var TRANSLATING = "Translating...";
 function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeOther, send }) {
   let done = "";
   let doneTimer;
@@ -4255,8 +4262,10 @@ function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeO
     return hasMessage && state !== "reading" ? "waiting" : "tip";
   }
   function draw(review2) {
-    const { phase, shown, left, seconds } = review2;
-    if ($("text").value !== shown) {
+    const { phase, shown, left, seconds, isTranslating } = review2;
+    const isNewlyTranslating = isTranslating && $("translating").hidden;
+    $("translating").hidden = !isTranslating;
+    if ($("text").value !== shown || isNewlyTranslating) {
       $("text").value = shown;
       $("text").scrollTop = $("text").scrollHeight;
     }
@@ -4269,6 +4278,12 @@ function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeO
     const note = NOTES[phase]?.(Math.ceil(left)) ?? (phase === "idle" ? done : "");
     if ($("countdown").textContent !== note) $("countdown").textContent = note;
   }
+  $("translating").append(...[...TRANSLATING].map((letter, i2) => {
+    const span = document.createElement("span");
+    span.textContent = letter;
+    span.style.setProperty("--i", i2);
+    return span;
+  }));
   const review = new Review({
     app: app2,
     seconds: Number(localStorage.getItem("seconds") ?? DEFAULT_SECONDS),
@@ -4324,6 +4339,17 @@ function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeO
     showSeconds();
   };
   showSeconds();
+  $("show-live").hidden = $("show-live-label").hidden = false;
+  $("show-live").checked = localStorage.getItem("show-live") !== "no";
+  const showLive = () => {
+    review.isLiveShown = $("show-live").checked;
+    draw(review);
+  };
+  $("show-live").onchange = () => {
+    localStorage.setItem("show-live", $("show-live").checked ? "yes" : "no");
+    showLive();
+  };
+  showLive();
   document.addEventListener("keydown", (e2) => {
     if (e2.key === "Escape" && rowFor(app2.state, !!review.text) !== "tip") cancel();
   });

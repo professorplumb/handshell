@@ -33,7 +33,7 @@ To build everything yourself, see [Install from source](#install-from-source).
 3. Enter your invite code or API key. A key is forgotten when you close Chrome.
 4. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Your message goes in the chat box, and you press Send. Your first message in each chat includes a [short note](#how-agents-make-sense-of-imperfect-translations) for the assistant, unless you choose **Don't add**.
 
-To have Handshell ASL press Send too, turn on **Send messages automatically** in Settings. Check the site's rules on automated use first.
+To have Handshell ASL press Send too, turn on **Send automatically** below the message. Check the site's rules on automated use first.
 
 **Update**
 
@@ -106,7 +106,7 @@ codex plugin add handshell@handshell
 3. When you pause, a 10-second countdown starts. To change its length, move the **Time to check it** slider. Do nothing to let the message go, or use a [gesture](#gestures) or the buttons. You can also click in the text to fix it by typing, then press the send button.
 4. Turn signing off when you're done, the same way you turned it on. While it's off, no video is sent.
 
-In **Settings** you can add a short wait after you stop signing, in case your sentences get cut off. The shortcuts are listed there too. The IRIS model and your code or key are under **Advanced**. For a reminder of all this, click **How to use** at the top of the window.
+In **Settings** you can add a short wait after you stop signing, in case your sentences get cut off. If the changing words distract you while you sign, turn off **Show live translation**. You'll see "Translating..." until the final text is ready. The shortcuts are listed there too. The IRIS model and your code or key are under **Advanced**. For a reminder of all this, click **How to use** at the top of the window.
 
 ### Gestures
 
@@ -127,7 +127,7 @@ Hold the gesture for one second, while its name fills up. Then carry on: you don
 
 - The countdown waits while your hands are up, and gestures are never translated.
 - After ☝️ or ✋, the message waits until you sign something. Then the countdown starts again.
-- **In Claude, ChatGPT and Gemini,** 👍 puts the message in the chat box. To have it sent too, turn on **Send messages automatically** in Settings. **In Claude Code and Codex,** it always sends.
+- **In Claude, ChatGPT and Gemini,** 👍 puts the message in the chat box. To have it sent too, turn on **Send automatically** below the message. **In Claude Code and Codex,** it always sends.
 - [Practice mode](https://handshell.onrender.com) has no messages to send, so only the corners work there.
 
 ### Getting better translations

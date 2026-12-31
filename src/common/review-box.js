@@ -4,6 +4,7 @@ import { Review } from './review.js'
 const $ = id => document.getElementById(id)
 const DONE_MS = 1500
 const DEFAULT_SECONDS = 10
+const TRANSLATING = 'Translating...'
 
 /**
  * @param action returns what the countdown leads to, such as "Sending"
@@ -43,8 +44,10 @@ export function startReviewBox({ app, hands, say, action, describeOther, send })
 
   // Passed in, because the first call comes while `review` is still being made.
   function draw(review) {
-    const { phase, shown, left, seconds } = review
-    if ($('text').value !== shown) {
+    const { phase, shown, left, seconds, isTranslating } = review
+    const isNewlyTranslating = isTranslating && $('translating').hidden
+    $('translating').hidden = !isTranslating
+    if ($('text').value !== shown || isNewlyTranslating) {
       $('text').value = shown
       $('text').scrollTop = $('text').scrollHeight // The newest words.
     }
@@ -58,6 +61,14 @@ export function startReviewBox({ app, hands, say, action, describeOther, send })
     const note = NOTES[phase]?.(Math.ceil(left)) ?? (phase === 'idle' ? done : '')
     if ($('countdown').textContent !== note) $('countdown').textContent = note
   }
+
+  // Each letter lights up a little after the one before it.
+  $('translating').append(...[...TRANSLATING].map((letter, i) => {
+    const span = document.createElement('span')
+    span.textContent = letter
+    span.style.setProperty('--i', i)
+    return span
+  }))
 
   const review = new Review({
     app,
@@ -104,6 +115,15 @@ export function startReviewBox({ app, hands, say, action, describeOther, send })
     showSeconds()
   }
   showSeconds()
+  // Live text is on unless it was turned off on this computer.
+  $('show-live').hidden = $('show-live-label').hidden = false
+  $('show-live').checked = localStorage.getItem('show-live') !== 'no'
+  const showLive = () => { review.isLiveShown = $('show-live').checked; draw(review) }
+  $('show-live').onchange = () => {
+    localStorage.setItem('show-live', $('show-live').checked ? 'yes' : 'no')
+    showLive()
+  }
+  showLive()
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && rowFor(app.state, !!review.text) !== 'tip') cancel()
   })

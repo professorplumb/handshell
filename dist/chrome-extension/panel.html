@@ -110,7 +110,10 @@
       <div id="controls" class="controls"></div>
 
       <label for="text" id="text-label">Your message</label>
-      <textarea id="text" rows="3" placeholder="Your translation appears here."></textarea>
+      <div class="box">
+        <textarea id="text" rows="3" placeholder="Your translation appears here."></textarea>
+        <p id="translating" class="translating" aria-hidden="true" hidden></p>
+      </div>
       <p id="other" class="note other" hidden></p>
 
       <div id="review-setting" class="slider" hidden>
@@ -119,14 +122,17 @@
         <output id="seconds-value" for="seconds"></output>
       </div>
 
+      <div class="option">
+        <label for="auto-send">Send automatically</label>
+        <input id="auto-send" type="checkbox" role="switch" class="switch" aria-describedby="auto-send-note">
+      </div>
+      <p id="auto-send-note" class="note">Also presses Send in the chat. Check the site's rules on automated use first.</p>
+
       <p id="message" class="message" role="status"></p>
 
       <details class="settings">
         <summary>Settings</summary>
         <div class="table">
-          <label for="auto-send">Send messages automatically</label>
-          <input id="auto-send" type="checkbox" role="switch" class="switch">
-          <p class="note">Handshell ASL also presses Send in the chat. Check the site's rules on automated use first.</p>
           <label for="pause">Extra wait after you stop signing</label>
           <select id="pause">
             <option value="0">Short (0 seconds)</option>
@@ -134,6 +140,8 @@
             <option value="2000">Long (2 seconds)</option>
           </select>
           <p class="note">The translation starts after this. Choose a longer wait if your sentences get cut off.</p>
+          <label for="show-live" id="show-live-label" hidden>Show live translation</label>
+          <input id="show-live" type="checkbox" role="switch" class="switch" hidden>
         </div>
         <h3>Shortcuts</h3>
         <div class="table">

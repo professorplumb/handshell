@@ -21,6 +21,7 @@ export class Review {
   isHeld = false // The person is typing or pressing a button.
   isRaised = false
   isSent = false
+  isLiveShown = true
   #isEdit = false // The next phrase is an edit.
   #state = 'off'
   #app
@@ -65,7 +66,13 @@ export class Review {
 
   /** What the box shows: the message, and what is being signed now. */
   get shown() {
-    return this.live || this.#isEdit ? append(this.text, this.live, this.#isEdit) : this.text
+    const live = this.isLiveShown ? this.live : ''
+    return live || this.#isEdit ? append(this.text, live, this.#isEdit) : this.text
+  }
+
+  /** Something is being signed, and the live version of it is hidden. */
+  get isTranslating() {
+    return this.#state === 'reading' && !this.isLiveShown
   }
 
   /** The live version, if it says something different. */

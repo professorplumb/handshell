@@ -188,3 +188,19 @@ test('the live version goes along only when it says something different', t => {
   tick(3000)
   assert.deepEqual(others, ['', 'How many folders are there?'])
 })
+
+test('hidden live text is not shown, but still goes along with the message', t => {
+  const { app, review, sent, others, sign, tick } = setup(t)
+  review.isLiveShown = false
+  sign('Fix the bug.', 'Fix the')
+  app.dispatch('add')
+  app.dispatch('signs', { text: 'Then run' })
+  assert.equal(review.shown, 'Fix the bug.')
+  assert.equal(review.isTranslating, true)
+  app.dispatch('translated', { text: 'Then run the tests.', live: 'Then run' })
+  assert.equal(review.isTranslating, false)
+  assert.equal(review.shown, 'Fix the bug. Then run the tests.')
+  tick(3000)
+  assert.deepEqual(sent, ['Fix the bug. Then run the tests.'])
+  assert.deepEqual(others, ['Fix the Then run'])
+})
