@@ -146,7 +146,11 @@ function register(on, options) {
     const isOpen = await openPage($, url);
     $.ui.status("ready for signing");
     if (!isOpen) $.ui.log(`Open this private link in Chrome: ${url}`);
-    return { text: INTRO };
+    return {
+      text: isOpen ? "Handshell ASL is open. Sign in its window." : "Open the link above in Chrome to sign.",
+      context: [INTRO]
+      // Claude reads this. The person doesn't see it.
+    };
   });
   on("session.end", async ($, e, next) => {
     await disconnect($);
