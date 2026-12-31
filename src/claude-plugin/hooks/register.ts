@@ -1,6 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code'
 import { newToken, openCommands, pageUrl, SERVER } from '../../common/link.js'
-import { placeCommand } from '../../common/place.js'
 import { INTRO, mark } from '../../common/prompt.js'
 
 type Message = { id: number; text: string; other?: string }
@@ -83,19 +82,10 @@ async function poll($: EngineInterface) {
   }
 }
 
-/** Where the window should go, or nothing if this system can't tell. */
-async function findPlace($: EngineInterface): Promise<string> {
-  try {
-    return (await $.process.run(placeCommand, { timeoutMs: 3000 })).stdout
-  } catch {
-    return ''
-  }
-}
-
 async function openPage($: EngineInterface, url: string): Promise<boolean> {
   for (const argv of openCommands(url)) {
     try {
-      if ((await $.process.run(argv, { timeoutMs: 10_000 })).exitCode === 0) return true
+      if ((await $.process.run(argv, { timeoutMs: 12_000 })).exitCode === 0) return true
     } catch {
       // Not on this system: try the next one.
     }
@@ -123,7 +113,7 @@ export function register(on: Parameters<Register>[0], options: Parameters<Regist
       return { text: 'Handshell ASL is disconnected.' }
     }
     link = { server, token: newToken(), lastId: 0, isPolling: false, failures: 0 }
-    const url = pageUrl(server, link.token, 'claude', await findPlace($))
+    const url = pageUrl(server, link.token, 'claude')
     const isOpen = await openPage($, url)
     $.ui.status('ready for signing')
     if (!isOpen) $.ui.log(`Open this private link in Chrome: ${url}`)

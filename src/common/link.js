@@ -1,5 +1,5 @@
 /** What the Claude Code and Codex plugins share: the page's address, and how to open it. */
-import { HEIGHT, WIDTH, parsePlace } from './place.js'
+import { openOnMac } from './open-mac.js'
 
 export const SERVER = 'https://handshell.onrender.com'
 
@@ -9,16 +9,11 @@ export function newToken() {
 }
 
 /** The token is in the fragment, which browsers never send to a server. */
-export const pageUrl = (server, token, agent, place = '') =>
-  `${server}/#pair=${token}&agent=${agent}${parsePlace(place) ? `&at=${place.trim()}` : ''}`
+export const pageUrl = (server, token, agent) => `${server}/#pair=${token}&agent=${agent}`
 
-/**
- * Commands that open the page, best first. If Chrome is already running, it ignores
- * the size and uses the last one. So the page also puts its own window in place.
- */
+/** Commands that open the page, best first. */
 export const openCommands = url => [
-  // A small Chrome window with no tabs, beside the terminal.
-  ['open', '-na', 'Google Chrome', '--args', `--app=${url}`, `--window-size=${WIDTH},${HEIGHT}`],
+  openOnMac(url),
   ['open', url],
   ['xdg-open', url],
 ]

@@ -73,14 +73,40 @@ function sendToAgent() {
     }
   }
 
+  // The agent says when it ends. If that gets lost, being gone this long means the same.
+  const GONE_MS = 60_000
+  const GONE_CHECKS = 5 // So a computer that just woke up has time to connect again.
+  let gone = null // Since when it has been gone, and for how many checks.
+  let wasOnline = false
+
   async function checkLink() {
     const status = await api('/api/status').catch(() => null)
-    if (status?.ended) return end()
+    if (isOver) return
+    if (status?.online) {
+      wasOnline = true
+      gone = null
+    } else if (status && wasOnline) {
+      gone ??= { since: Date.now(), checks: 0 }
+      if (++gone.checks >= GONE_CHECKS && Date.now() - gone.since > GONE_MS) return end()
+    }
     $('link').textContent = status?.online ? `Connected to ${agent.name}` : `Waiting for ${agent.name}`
     $('link').className = `link ${status?.online ? 'on' : 'off'}`
   }
+
+  /** Chrome slows down timers in a covered window, but not an answer from the server. */
+  async function waitForEnd() {
+    while (!isOver) {
+      const answer = await api('/api/ended').catch(() => null)
+      if (answer?.ended) return end()
+      if (!answer) await new Promise(resolve => setTimeout(resolve, 3000))
+    }
+  }
+
+  let isOver = false
   /** The agent's session is over, so nothing signed here could arrive. */
   function end() {
+    if (isOver) return
+    isOver = true
     clearInterval(checking)
     following = 0
     turnOff()
@@ -94,4 +120,5 @@ function sendToAgent() {
   $('ended').textContent = `${agent.name} is no longer connected. You can close this window. To sign again, type ${agent.command} in ${agent.name}.`
   const checking = setInterval(checkLink, 3000)
   void checkLink()
+  void waitForEnd()
 }

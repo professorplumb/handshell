@@ -143,6 +143,7 @@ export function createApp({
       relay.end(tokenOf(req))
       return [200, {}]
     },
+    'GET /api/ended': async (req, url, signal) => [200, { ended: await relay.waitForEnd(tokenOf(req), signal) }],
     'GET /api/status': async (req, url) => {
       const token = tokenOf(req)
       return [200, {

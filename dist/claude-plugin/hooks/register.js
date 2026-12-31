@@ -12,33 +12,67 @@ function beside(terminal, screen, width, height) {
     clamp(terminal.y, screen.y, screen.y + screen.height - tall),
     width,
     Math.round(tall)
-  ].join(",");
+  ];
 }
+
+// src/common/open-mac.js
 var SCRIPT = `
 ObjC.import('AppKit')
 ObjC.import('CoreGraphics')
 ObjC.bindFunction('CFMakeCollectable', ['id', ['void *']])
-${beside}
-const app = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier
-const windows = ObjC.deepUnwrap($.CFMakeCollectable($.CGWindowListCopyWindowInfo(17, 0)))
-// Full-screen terminals have a second, short window for the title bar.
-const { X: x, Y: y, Width: width, Height: height } = windows
-  .find(w => w.kCGWindowOwnerPID === app && w.kCGWindowLayer === 0 && w.kCGWindowBounds.Height > 100).kCGWindowBounds
-const all = $.NSScreen.screens.js
-// Screens are measured from the bottom of the first one.
-const bottom = all[0].frame.size.height
-const screens = all.map(({ visibleFrame: { origin, size } }) => (
-  { x: origin.x, y: bottom - origin.y - size.height, width: size.width, height: size.height }))
-const overlap = s => Math.max(0, Math.min(x + width, s.x + s.width) - Math.max(x, s.x))
-  * Math.max(0, Math.min(y + height, s.y + s.height) - Math.max(y, s.y))
-const screen = screens.sort((a, b) => overlap(b) - overlap(a))[0]
-beside({ x, y, width, height }, screen, ${WIDTH}, ${HEIGHT})
-`;
-var placeCommand = ["osascript", "-l", "JavaScript", "-e", SCRIPT];
-function parsePlace(text) {
-  const numbers = (text ?? "").trim().split(",").map(Number);
-  return numbers.length === 4 && numbers.every(Number.isInteger) ? numbers : null;
+const beside = ${beside}
+const CHROME = 'com.google.Chrome'
+const frontPid = () => $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier
+// Lets this script hear about changes to other apps, too.
+const rest = seconds => $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(seconds))
+// Front to back. Full-screen apps have a second, short window for the title bar.
+const windowsOf = pids => ObjC.deepUnwrap($.CFMakeCollectable($.CGWindowListCopyWindowInfo(17, 0)))
+  .filter(w => pids.includes(w.kCGWindowOwnerPID) && w.kCGWindowLayer === 0 && w.kCGWindowBounds.Height > 100)
+const chromeWindows = () => windowsOf($.NSRunningApplication.runningApplicationsWithBundleIdentifier(CHROME).js.map(app => app.processIdentifier))
+
+/** The person has just pressed Enter in the terminal, so it is the app in front. */
+function findPlace() {
+  const [terminal] = windowsOf([frontPid()])
+  if (!terminal) return null
+  const { X: x, Y: y, Width: width, Height: height } = terminal.kCGWindowBounds
+  const all = $.NSScreen.screens.js
+  const bottom = all[0].frame.size.height // Screens are measured from the bottom of the first one.
+  const screens = all.map(({ visibleFrame: { origin, size } }) => (
+    { x: origin.x, y: bottom - origin.y - size.height, width: size.width, height: size.height }))
+  const overlap = s => Math.max(0, Math.min(x + width, s.x + s.width) - Math.max(x, s.x))
+    * Math.max(0, Math.min(y + height, s.y + s.height) - Math.max(y, s.y))
+  return beside({ x, y, width, height }, screens.sort((a, b) => overlap(b) - overlap(a))[0], ${WIDTH}, ${HEIGHT})
 }
+
+function run([url]) {
+  const place = findPlace()
+  const known = chromeWindows().map(w => w.kCGWindowNumber)
+  const [left, top, width, height] = place || [0, 0, ${WIDTH}, ${HEIGHT}]
+  const task = $.NSTask.launchedTaskWithLaunchPathArguments('/usr/bin/env', ['open', '-na', 'Google Chrome', '--args',
+    '--app=' + url + (place ? '&at=' + place : ''), '--window-size=' + width + ',' + height,
+    ...(place ? ['--window-position=' + left + ',' + top] : [])])
+  task.waitUntilExit
+  if (task.terminationStatus) throw new Error('Chrome did not open')
+  let opened
+  for (let i = 0; i < 60 && !opened; i++) {
+    rest(0.1)
+    opened = chromeWindows().find(w => !known.includes(w.kCGWindowNumber))
+  }
+  if (!opened) return 'not seen'
+  const pid = opened.kCGWindowOwnerPID
+  // Until it has stayed in front for half a second.
+  for (let i = 0, steady = 0; i < 20 && steady < 5; i++) {
+    if (frontPid() === pid) steady++
+    else {
+      steady = 0
+      $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid).activateWithOptions(2)
+    }
+    rest(0.1)
+  }
+  return frontPid() === pid ? 'in front' : 'behind'
+}
+`;
+var openOnMac = (url) => ["osascript", "-l", "JavaScript", "-e", SCRIPT, url];
 
 // src/common/link.js
 var SERVER = "https://handshell.onrender.com";
@@ -46,10 +80,9 @@ function newToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
-var pageUrl = (server, token, agent, place = "") => `${server}/#pair=${token}&agent=${agent}${parsePlace(place) ? `&at=${place.trim()}` : ""}`;
+var pageUrl = (server, token, agent) => `${server}/#pair=${token}&agent=${agent}`;
 var openCommands = (url) => [
-  // A small Chrome window with no tabs, beside the terminal.
-  ["open", "-na", "Google Chrome", "--args", `--app=${url}`, `--window-size=${WIDTH},${HEIGHT}`],
+  openOnMac(url),
   ["open", url],
   ["xdg-open", url]
 ];
@@ -158,17 +191,10 @@ async function poll($) {
     current.isPolling = false;
   }
 }
-async function findPlace($) {
-  try {
-    return (await $.process.run(placeCommand, { timeoutMs: 3e3 })).stdout;
-  } catch {
-    return "";
-  }
-}
 async function openPage($, url) {
   for (const argv of openCommands(url)) {
     try {
-      if ((await $.process.run(argv, { timeoutMs: 1e4 })).exitCode === 0) return true;
+      if ((await $.process.run(argv, { timeoutMs: 12e3 })).exitCode === 0) return true;
     } catch {
     }
   }
@@ -191,7 +217,7 @@ function register(on, options) {
       return { text: "Handshell ASL is disconnected." };
     }
     link = { server, token: newToken(), lastId: 0, isPolling: false, failures: 0 };
-    const url = pageUrl(server, link.token, "claude", await findPlace($));
+    const url = pageUrl(server, link.token, "claude");
     const isOpen = await openPage($, url);
     $.ui.status("ready for signing");
     if (!isOpen) $.ui.log(`Open this private link in Chrome: ${url}`);

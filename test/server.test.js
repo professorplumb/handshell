@@ -141,3 +141,14 @@ test('the page can load everything it imports', async () => {
   await load('/app.js')
   assert.ok(seen.has('/common/state.js'))
 })
+
+test('a page that waits for the end hears of it at once, and only for its own session', async () => {
+  const [mine, other] = ['1', '2'].map(digit => ({ Authorization: `Bearer ${digit.repeat(64)}` }))
+  for (const headers of [mine, other]) await fetch(base + '/api/messages', { headers })
+  const wait = headers => fetch(base + '/api/ended', { headers }).then(r => r.json())
+  assert.deepEqual(await wait(mine), { ended: false }, 'nothing happened for a while')
+  const both = Promise.all([wait(mine), wait(other)])
+  await fetch(base + '/api/end', { method: 'POST', headers: mine, body: '{}' })
+  assert.deepEqual(await both, [{ ended: true }, { ended: false }])
+  assert.deepEqual(await wait(mine), { ended: true }, 'also when asked later')
+})

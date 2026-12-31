@@ -11,6 +11,7 @@ export const MAX_TEXT = 4000
 /** Holds signed messages in memory until the paired plugin collects them. */
 export class Relay {
   #sessions = new Map()
+  #watchers = new Set() // Pages waiting to hear that a session is over: { key, tell }.
   #now
   #waitMs
 
@@ -82,6 +83,25 @@ export class Relay {
     session.isEnded = true
     session.queue = []
     session.wake?.()
+    for (const { key, tell } of this.#watchers) if (key === this.#key(token)) tell()
+  }
+
+  /** Answers as soon as the session is over, or after a while if it isn't. */
+  async waitForEnd(token, signal) {
+    if (!this.isEnded(token)) {
+      await new Promise(resolve => {
+        const tell = () => {
+          clearTimeout(timer)
+          this.#watchers.delete(watcher)
+          resolve()
+        }
+        const watcher = { key: this.#key(token), tell }
+        const timer = setTimeout(tell, this.#waitMs)
+        this.#watchers.add(watcher)
+        signal?.addEventListener('abort', tell)
+      })
+    }
+    return this.isEnded(token)
   }
 
   isEnded(token) {
