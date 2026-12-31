@@ -4426,6 +4426,7 @@ var App = class {
 };
 
 // src/common/icons.js
+var HANDSHELL_ICON = '<path d="M9.60 2.16 L12.48 7.20 C13.82 9.98 12 12.91 8.64 12.91 L3.17 13.15 A0.77 0.77 0 0 1 2.93 11.62 L5.95 10.75 L1.58 8.54 A0.77 0.77 0 0 1 2.06 7.10 L5.66 8.26 L2.35 5.33 A0.77 0.77 0 0 1 3.36 4.13 L7.20 6.67 L4.94 3.12 A0.77 0.77 0 0 1 6.29 2.30 L9.17 5.71 L8.02 2.59 A0.82 0.82 0 0 1 9.60 2.16 Z"/><path d="M10.03 14.78 L10.85 18.48 C11.42 21.02 13.44 22.13 15.60 22.13 C17.04 22.13 18 21.50 18.82 20.69 L22.75 16.85 A0.77 0.77 0 0 0 21.89 15.60 L19.20 16.94 L22.18 13.30 A0.82 0.82 0 0 0 20.88 12.24 L17.86 15.36 L19.97 11.33 A0.82 0.82 0 0 0 18.53 10.51 L15.79 14.40 L16.66 10.94 A0.82 0.82 0 0 0 15.07 10.51 L12.72 15.89 L11.52 14.35 A0.82 0.82 0 0 0 10.03 14.78 Z"/><path d="M13.44 3.41 Q18.82 3.98 20.21 8.64M14.02 5.66 Q17.14 6.29 18.10 8.78M2.02 15.02 Q3.26 19.68 7.92 20.40M4.08 15.02 Q5.18 17.76 8.26 18.29"/>';
 var GESTURE_ICONS = {
   send: '<path d="M7.5 11l3-6.6a1.75 1.75 0 0 1 3.3 1.1L13 9.5h5a1.65 1.65 0 0 1 .5 3.2a1.6 1.6 0 0 1-.4 2.9a1.55 1.55 0 0 1-.8 2.6a1.5 1.5 0 0 1-1.4 2.1H10.5L7.5 19.1M3 10.5h4.5v9.5H3z"/>',
   cancel: '<path transform="matrix(1 0 0 -1 0 24)" d="M7.5 11l3-6.6a1.75 1.75 0 0 1 3.3 1.1L13 9.5h5a1.65 1.65 0 0 1 .5 3.2a1.6 1.6 0 0 1-.4 2.9a1.55 1.55 0 0 1-.8 2.6a1.5 1.5 0 0 1-1.4 2.1H10.5L7.5 19.1M3 10.5h4.5v9.5H3z"/>',
@@ -4436,7 +4437,7 @@ var GESTURE_ICONS = {
 // src/common/button.js
 var ICONS = {
   camera: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
-  hand: '<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'
+  handshell: HANDSHELL_ICON
 };
 var icon = (name, icons = ICONS) => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
 function drawGestures() {
@@ -4735,8 +4736,7 @@ function showHands(app2) {
   $3("picture").append(...corners);
   let isWorking = false;
   function tip() {
-    if (app2.state === "off") return "The spacebar turns signing on, too.";
-    if (!isWorking || localStorage.getItem("corner-used")) return "";
+    if (app2.state === "off" || !isWorking || localStorage.getItem("corner-used")) return "";
     return `Point at a top corner to turn signing ${isConnected(app2.state) ? "off" : "on"}.`;
   }
   function draw() {
@@ -5201,7 +5201,7 @@ function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = 
   });
   $4("controls").append(
     toggleButton(app2, { id: "camera-button", icon: "camera", name: "Camera", press: "camera", isOn: isCameraOn }),
-    toggleButton(app2, { id: "hand-button", icon: "hand", name: "Signing", press: "hand", isOn: isSigningOn })
+    toggleButton(app2, { id: "hand-button", icon: "handshell", name: "Signing", press: "hand", isOn: isSigningOn })
   );
   $4("start-camera").onclick = () => app2.dispatch("camera");
   let slow;
@@ -5260,8 +5260,8 @@ function startSetup({ useInvite, useKey, forget, turnOff: turnOff2 }) {
   const show = (hasAccess, message = "") => {
     $4("setup").hidden = hasAccess;
     $4("studio").hidden = !hasAccess;
-    if (hasAccess && !localStorage.getItem("guide-seen")) {
-      localStorage.setItem("guide-seen", "yes");
+    if (hasAccess && !localStorage.getItem("new-guide-seen")) {
+      localStorage.setItem("new-guide-seen", "yes");
       $4("guide").showPopover();
     }
     $4("setup-message").textContent = message;

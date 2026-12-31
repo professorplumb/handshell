@@ -18,6 +18,7 @@
   --wait-gone: #fbe3a6;
   --on-wait: #1d1b16;
   --edge: #1d1b16;
+  --round: 6px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -58,7 +59,7 @@ form label { display: block; margin: 18px 0 6px; }
 .row { display: flex; gap: 12px; margin-top: 12px; }
 .row > * { flex: 1; min-width: 0; }
 form .row > button { flex: 0 0 auto; }
-button, .button, input, select, textarea { font: inherit; color: var(--ink); background: none; border: 1.5px solid var(--ink); border-radius: 0; padding: 9px 16px; }
+button, .button, input, select, textarea { font: inherit; color: var(--ink); background: none; border: 1.5px solid var(--ink); border-radius: var(--round); padding: 9px 16px; }
 button, .button { cursor: pointer; font-weight: 600; text-align: center; text-decoration: none; }
 button:hover:enabled, .button:hover { background: var(--ink); color: var(--bg); }
 button.primary { background: var(--action); border-color: var(--action); color: var(--on-action); }
@@ -68,7 +69,7 @@ button:disabled { opacity: .5; cursor: default; }
 :is(.help, .link-button):hover:enabled { background: none; color: var(--action); }
 :focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 ::placeholder { color: var(--soft); opacity: 1; }
-select { max-width: 100%; }
+select { max-width: 100%; cursor: pointer; }
 option { background: var(--bg); }
 
 /* ---- The message: a page to read, not a form to fill in ---- */
@@ -76,7 +77,7 @@ option { background: var(--bg); }
 textarea { width: 100%; resize: none; font-size: 22px; line-height: 1.32; }
 /* Grows with the message, up to 6 lines, then scrolls. */
 #text {
-  display: block; padding: 0 0 8px; border-width: 0 0 1.5px;
+  display: block; padding: 0 0 8px; border-width: 0 0 1.5px; border-radius: 0;
   field-sizing: content; min-height: calc(3lh + 10px); max-height: calc(6lh + 10px);
 }
 #text:focus-visible { outline: 0; border-bottom-color: var(--action); box-shadow: 0 1.5px var(--action); }
@@ -98,6 +99,7 @@ textarea { width: 100%; resize: none; font-size: 22px; line-height: 1.32; }
   --frame: var(--line);
   /* A short window shrinks the picture, and never crops it. */
   max-width: calc(46vh * 4 / 3); margin-inline: auto; border: 4px solid var(--frame);
+  border-radius: calc(var(--round) + 4px); overflow: hidden;
 }
 .picture { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #000; }
 video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: grayscale(1); }
@@ -165,12 +167,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .gestures.no-gestures i { display: none; }
 .waiting { align-items: center; margin: 0; }
 
-.controls { display: grid; grid-template-columns: 1fr 1fr; }
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .toggle { display: flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 8px; }
-.toggle + .toggle { border-left: 0; }
 .toggle svg { width: 22px; height: 22px; }
+#hand-button svg { width: 27px; height: 27px; stroke-width: 1.2; }
 .toggle[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-.toggle[aria-pressed="true"] + .toggle[aria-pressed="true"] { box-shadow: inset 1.5px 0 var(--bg); }
 /* The next thing to press. */
 .stage[data-state="preview"] ~ .controls #hand-button { background: var(--action); border-color: var(--action); color: var(--on-action); }
 
@@ -181,7 +182,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 .option + .note { margin: -8px 60px 12px 0; }
 .slider input {
   --at: 0;
-  appearance: none; flex: 1; min-width: 0; height: 24px; padding: 0; border: 0;
+  appearance: none; flex: 1; min-width: 0; height: 24px; padding: 0; border: 0; cursor: pointer;
   background: linear-gradient(90deg, var(--ink) calc(var(--at) * 100%), var(--line) 0) center / 100% 3px no-repeat;
 }
 .slider input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); cursor: pointer; }
@@ -196,7 +197,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 /* ---- How to use ---- */
 .guide {
   inset: 54px 14px auto; margin: 0 auto; max-width: 452px; max-height: calc(100vh - 68px); overflow: auto; padding: 6px 22px 22px;
-  color: var(--ink); background: var(--bg); border: 1.5px solid var(--ink);
+  color: var(--ink); background: var(--bg); border: 1.5px solid var(--ink); border-radius: calc(var(--round) + 4px);
 }
 .guide::backdrop { background: rgb(0 0 0 / .35); }
 .guide h2 { margin-top: 16px; }
@@ -221,7 +222,7 @@ details[open] > summary::after { content: "\2212"; }
 .table > select + .note { margin-top: 0; }
 .keys { display: flex; align-items: center; gap: 7px; font-size: 14px; }
 details details { margin: 18px 0; border-bottom: 1px solid var(--line); }
-kbd { padding: 1px 8px; font: inherit; border: 1.5px solid var(--ink); }
+kbd { padding: 1px 8px; font: inherit; border: 1.5px solid var(--ink); border-radius: 4px; }
 
 /* ---- Practice mode's list ---- */
 ul { list-style: none; padding: 0; }

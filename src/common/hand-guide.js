@@ -19,8 +19,7 @@ export function showHands(app) {
   let isWorking = false
   /** How to turn signing on by hand, until the person has done it. */
   function tip() {
-    if (app.state === 'off') return 'The spacebar turns signing on, too.'
-    if (!isWorking || localStorage.getItem('corner-used')) return ''
+    if (app.state === 'off' || !isWorking || localStorage.getItem('corner-used')) return ''
     return `Point at a top corner to turn signing ${isConnected(app.state) ? 'off' : 'on'}.`
   }
 

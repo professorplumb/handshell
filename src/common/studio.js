@@ -90,7 +90,7 @@ export function startStudio({ mint, usesKey, onAccessProblem, explainFirst = () 
 
   $('controls').append(
     toggleButton(app, { id: 'camera-button', icon: 'camera', name: 'Camera', press: 'camera', isOn: isCameraOn }),
-    toggleButton(app, { id: 'hand-button', icon: 'hand', name: 'Signing', press: 'hand', isOn: isSigningOn }),
+    toggleButton(app, { id: 'hand-button', icon: 'handshell', name: 'Signing', press: 'hand', isOn: isSigningOn }),
   )
 
   $('start-camera').onclick = () => app.dispatch('camera')
@@ -154,8 +154,8 @@ export function startSetup({ useInvite, useKey, forget, turnOff }) {
   const show = (hasAccess, message = '') => {
     $('setup').hidden = hasAccess
     $('studio').hidden = !hasAccess
-    if (hasAccess && !localStorage.getItem('guide-seen')) {
-      localStorage.setItem('guide-seen', 'yes')
+    if (hasAccess && !localStorage.getItem('new-guide-seen')) {
+      localStorage.setItem('new-guide-seen', 'yes')
       $('guide').showPopover()
     }
     $('setup-message').textContent = message

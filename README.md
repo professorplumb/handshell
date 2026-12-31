@@ -34,7 +34,7 @@ To build everything yourself, see [Install from source](#install-from-source).
 3. Enter your invite code or API key. A key is forgotten when you close Chrome.
 4. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Your message goes in the chat box, and you press Send. Your first message in each chat includes a [short note](#how-agents-make-sense-of-imperfect-translations) for the assistant.
 
-To have Handshell ASL press Send too, turn on **Send automatically** below the message. Check the site's rules on automated use first.
+To have Handshell ASL press Send too, turn on **Send automatically once confirmed** below the message. Check the site's rules on automated use first.
 
 **Update**
 
@@ -128,7 +128,7 @@ Hold the gesture for one second, while its name fills up. Then carry on: you don
 
 - The countdown waits while your hands are up, and gestures are never translated.
 - After ☝️ or ✋, the message waits until you sign something. Then the countdown starts again.
-- **In Claude, ChatGPT and Gemini,** 👍 puts the message in the chat box. To have it sent too, turn on **Send automatically** below the message. **In Claude Code and Codex,** it always sends.
+- **In Claude, ChatGPT and Gemini,** 👍 puts the message in the chat box. To have it sent too, turn on **Send automatically once confirmed** below the message. **In Claude Code and Codex,** it always sends.
 - [Practice mode](https://handshell.onrender.com) has no messages to send, so only the corners work there.
 
 ### Getting better translations
