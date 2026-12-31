@@ -1,5 +1,7 @@
 Sign to Claude, ChatGPT or Gemini in ASL. You need Google Chrome on a computer with a camera, and an invite code or your own Sign-Speak API key.
 
+[Watch how to use it](https://handshell.onrender.com/video)
+
 ## Install
 
 1. Under **Assets** below, download **handshell-chrome-extension.zip**.

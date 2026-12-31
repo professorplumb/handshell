@@ -4,6 +4,8 @@ Sign to your AI agent in ASL.
 
 Handshell ASL translates your signing into text with [Sign-Speak](https://www.sign-speak.com) and shows it to you. After a few seconds to cancel or fix it, the message goes to your agent.
 
+[![Watch the video: How to use Handshell ASL](https://i.ytimg.com/vi/l6CBnaP-hrw/maxresdefault.jpg)](https://handshell.onrender.com/video)
+
 | To sign to | Install |
 |---|---|
 | Claude, ChatGPT or Gemini on the web | [Chrome extension](#chrome-extension) (easiest) |

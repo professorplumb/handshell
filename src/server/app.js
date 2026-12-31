@@ -32,6 +32,8 @@ const SECURITY = {
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
 }
+// Everything links to /video, so the video can be replaced without a new release.
+const VIDEO = 'https://youtu.be/l6CBnaP-hrw'
 const STATES = new Set(['started', 'blocked', 'failed'])
 const MAX_BODY = 16_384
 
@@ -169,6 +171,9 @@ export function createApp({
     let reply
     try {
       const url = new URL(req.url, 'http://localhost')
+      if (req.method === 'GET' && url.pathname === '/video') {
+        return res.writeHead(302, { ...SECURITY, Location: VIDEO, 'Cache-Control': 'no-store' }).end()
+      }
       const route = routes[`${req.method} ${url.pathname}`]
       if (!route) {
         if (req.method !== 'GET') throw new HttpError(404, 'not_found')

@@ -120,6 +120,9 @@ test('serves the page but no other files', async () => {
   assert.equal(page.status, 200)
   assert.match(page.headers.get('content-security-policy'), /default-src 'none'/)
   assert.equal((await fetch(base + '/healthz')).status, 200)
+  const video = await fetch(base + '/video', { redirect: 'manual' })
+  assert.equal(video.status, 302)
+  assert.match(video.headers.get('location'), /^https:\/\/youtu\.be\//)
   for (const path of ['/package.json', '/.env', '/..%2fpackage.json', '/server/app.js', '/common', '/common/../server/app.js', '/common/%2e%2e/server/app.js']) {
     assert.equal((await fetch(base + path)).status, 404)
   }
