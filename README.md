@@ -32,7 +32,7 @@ To build everything yourself, see [Install from source](#install-from-source).
 1. Open a chat on claude.ai, chatgpt.com or gemini.google.com.
 2. Click the hand symbol in or beside the chat box. If you don't see it, click the Handshell ASL icon in Chrome's toolbar, which may be in the puzzle-piece menu.
 3. Enter your invite code or API key. A key is forgotten when you close Chrome.
-4. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Your message goes in the chat box, and you press Send. Your first message in each chat includes a [short note](#how-agents-make-sense-of-imperfect-translations) for the assistant, unless you choose **Don't add**.
+4. [Sign](#signing), and use [gestures](#gestures) to send, cancel or edit. Your message goes in the chat box, and you press Send. Your first message in each chat includes a [short note](#how-agents-make-sense-of-imperfect-translations) for the assistant.
 
 To have Handshell ASL press Send too, turn on **Send automatically** below the message. Check the site's rules on automated use first.
 
@@ -115,7 +115,7 @@ Once the camera is on, you can sign and send without touching the computer. Gest
 
 **At any time: turn signing on or off.** Hold one finger on the target in either top corner of the camera picture for a second, until it fills up. Only a single pointing finger counts, so other signs near a corner don't turn signing off.
 
-**During the countdown: decide what happens to your message.** The outline turns blue and dashed, and a reminder of the four gestures appears under the picture. You can also click them.
+**During the countdown: decide what happens to your message.** The outline turns dashed, and a reminder of the four gestures appears under the picture. You can also click them.
 
 | Gesture | What it does |
 |---|---|
