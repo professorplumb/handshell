@@ -1,10 +1,6 @@
 @import '../common/style.css';
 
-/* The note that explains Handshell ASL to the assistant, on one line until it's opened. */
-.card { padding: 8px 12px; margin-bottom: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+/* The note that explains Handshell ASL to the assistant. Every chat gets it once. */
+.card { margin-bottom: 14px; font-size: 14px; color: var(--soft); }
 .card p { margin: 0; }
-.card .line { display: flex; align-items: center; gap: 8px; }
-.card .line p { flex: 1; }
-.card button { padding: 6px 10px; white-space: nowrap; }
-.card textarea { margin-top: 10px; font-size: 14px; background: var(--bg); }
-.card .note { margin: 6px 0 8px; }
+.paper { margin-top: 8px; padding: 2px 0 2px 12px; border-left: 4px solid var(--line); white-space: pre-line; color: var(--ink); }

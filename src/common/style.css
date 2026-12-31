@@ -1,127 +1,133 @@
+/* Included, because no system has it. The next ones are on Macs, Windows and most Linux systems. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next"; font-weight: 200 800; font-display: fallback;
+  src: url("../vendor/atkinson.woff2") format("woff2");
+}
 :root {
   color-scheme: light dark;
-  /* What you can press is blue. Green means on, and yellow means wait. */
-  --bg: #f6f7f9;
-  --panel: #fff;
-  --line: #7b8593;
-  --text: #171b21;
-  --soft: #515b67;
-  --action: #2563eb;
+  /* Fuchsia: press this. Yellow: waiting and progress. Green: your signing is being read. Ink: on. */
+  --bg: #fbf9f4;
+  --ink: #1d1b16;
+  --soft: #5f5a50;
+  --line: #d5cfc2;
+  --action: #b8126f;
   --on-action: #fff;
-  --live: #12804a;
+  --live: #1c7a4b;
   --on-live: #fff;
-  --accent: #9a6400;
-  --on-accent: #fff;
-  --review: #2563eb;
-  --review-gone: #17439f;
-  --on-review: #fff;
-  --slash: #c62f27;
+  --wait: #f7bf33;
+  --wait-gone: #fbe3a6;
+  --on-wait: #1d1b16;
+  --edge: #1d1b16;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14171c;
-    --panel: #20252d;
-    --line: #6b7686;
-    --text: #f4f6f8;
-    --soft: #b9c2cd;
-    --live: #6ee7a8;
-    --on-live: #06210f;
-    --accent: #ffc44d;
-    --on-accent: #1d1600;
-    --review: #7fb8ff;
-    --review-gone: #5a92d6;
-    --on-review: #04182e;
-    --slash: #ff7b72;
+    --bg: #191814;
+    --ink: #f5f1e6;
+    --soft: #b5ae9f;
+    --line: #45413a;
+    --action: #ff7cc0;
+    --on-action: #33041d;
+    --live: #59cf92;
+    --on-live: #0c2216;
+    --wait-gone: #a8842f;
+    --edge: #f7bf33;
   }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.unseen { position: absolute; clip-path: inset(50%); }
 body {
-  margin: 0 auto; max-width: 560px; padding: 12px 16px;
-  background: var(--bg); color: var(--text);
-  font: 17px/1.45 system-ui, sans-serif;
+  margin: 0 auto; max-width: 480px; padding: 18px 20px 24px;
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.45 "Atkinson Hyperlegible Next", "Avenir Next", "Segoe UI", "Noto Sans", sans-serif;
 }
-header { display: flex; align-items: center; gap: 10px; }
-h1 { display: flex; align-items: center; gap: 8px; font-size: 19px; line-height: 1.1; margin: 0; white-space: nowrap; }
-h1 img { width: 28px; height: 28px; }
-h2 { font-size: 18px; margin: 20px 0 8px; }
+header { display: flex; align-items: center; gap: 14px; }
+h1 { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 1.1; margin: 0; white-space: nowrap; }
+h1 img { width: 26px; height: 26px; }
+h2 { font-size: 21px; line-height: 1.2; margin: 24px 0 8px; }
+h3 { margin: 28px 0 4px; font-size: 16px; }
 p { margin: 8px 0; }
-a { color: inherit; }
-.link, .note, footer { color: var(--soft); font-size: 14px; }
+a { color: inherit; text-underline-offset: 3px; }
+.link, .note { color: var(--soft); font-size: 14px; }
 .link { margin: 0 0 0 auto; text-align: right; line-height: 1.2; }
-.link.on { color: var(--live); }
-.link.off { color: var(--accent); }
-p.or { text-align: center; color: var(--soft); }
-main { margin: 10px 0; }
+.link.off { font-style: italic; }
+p.or { margin: 18px 0; color: var(--soft); }
+main { margin: 14px 0 0; }
 label { font-weight: 600; }
-form label, #text-label { display: block; margin: 12px 0 6px; }
-.row { display: flex; gap: 8px; margin-top: 10px; }
+form label { display: block; margin: 18px 0 6px; }
+.row { display: flex; gap: 12px; margin-top: 12px; }
 .row > * { flex: 1; min-width: 0; }
 form .row > button { flex: 0 0 auto; }
-button, .button, input, select, textarea {
-  font: inherit; color: var(--text); background: var(--panel);
-  border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px;
-}
+button, .button, input, select, textarea { font: inherit; color: var(--ink); background: none; border: 1.5px solid var(--ink); border-radius: 0; padding: 9px 16px; }
 button, .button { cursor: pointer; font-weight: 600; text-align: center; text-decoration: none; }
+button:hover:enabled, .button:hover { background: var(--ink); color: var(--bg); }
 button.primary { background: var(--action); border-color: var(--action); color: var(--on-action); }
-button:hover:enabled, .button:hover { filter: brightness(1.12); }
+button.primary:hover:enabled { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 button:disabled { opacity: .5; cursor: default; }
-:focus-visible { outline: 3px solid var(--review); outline-offset: 2px; }
+.help, .link-button { padding: 0; border: 0; font-size: 14px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+:is(.help, .link-button):hover:enabled { background: none; color: var(--action); }
+:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 ::placeholder { color: var(--soft); opacity: 1; }
 select { max-width: 100%; }
-textarea { width: 100%; resize: none; font-size: 22px; line-height: 1.35; }
+option { background: var(--bg); }
+
+/* ---- The message: a page to read, not a form to fill in ---- */
+.box { position: relative; margin-top: 20px; }
+textarea { width: 100%; resize: none; font-size: 22px; line-height: 1.32; }
 /* Grows with the message, up to 6 lines, then scrolls. */
-#text { display: block; field-sizing: content; min-height: calc(3lh + 22px); max-height: calc(6lh + 22px); }
-#text.off { color: var(--soft); }
-/* Instead of the live text, if that's hidden: like a placeholder, or on a line below the message. */
-.box { position: relative; }
-.translating {
-  position: absolute; left: 15px; right: 15px; bottom: 1px; margin: 0; padding-bottom: 10px;
-  color: var(--soft); background: var(--panel); font-size: 22px; line-height: 1.35; pointer-events: none;
+#text {
+  display: block; padding: 0 0 8px; border-width: 0 0 1.5px;
+  field-sizing: content; min-height: calc(3lh + 10px); max-height: calc(6lh + 10px);
 }
-#text:placeholder-shown + .translating { top: 11px; bottom: auto; padding: 0; }
-.box:has(.translating:not([hidden])) #text { padding-bottom: calc(10px + 1lh); }
+#text:focus-visible { outline: 0; border-bottom-color: var(--action); box-shadow: 0 1.5px var(--action); }
+#text.off { color: var(--soft); }
+.other { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Instead of the live text, if that's hidden: like a placeholder, or on a line below the message. */
+.translating {
+  position: absolute; left: 0; right: 0; bottom: 1.5px; margin: 0; padding-bottom: 8px;
+  color: var(--soft); background: var(--bg); font-size: 22px; line-height: 1.32; pointer-events: none;
+}
+#text:placeholder-shown + .translating { top: 0; bottom: auto; padding: 0; }
+.box:has(.translating:not([hidden])) #text { padding-bottom: calc(8px + 1lh); }
 .box:has(.translating:not([hidden])) #text::placeholder { color: transparent; }
 .translating span { animation: letter 1.8s ease-in-out calc(var(--i) * .09s) infinite backwards; }
 @keyframes letter { 0%, 60%, 100% { opacity: .3; } 25% { opacity: 1; } }
-.other { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* ---- The camera picture, with a strip below it that says what matters now ---- */
 .stage {
-  --edge: var(--line);
+  --frame: var(--line);
   /* A short window shrinks the picture, and never crops it. */
-  max-width: calc(46vh * 4 / 3); margin-inline: auto;
-  border: 4px solid var(--edge); border-radius: 14px;
+  max-width: calc(46vh * 4 / 3); margin-inline: auto; border: 4px solid var(--frame);
 }
-.picture { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #000; border-radius: 9px 9px 0 0; }
-video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: grayscale(1); }
-.strip {
-  min-height: 50px; display: grid; place-items: center; padding: 6px 12px; text-align: center;
-  background: var(--panel); border-radius: 0 0 9px 9px; font-size: 21px; font-weight: 700; line-height: 1.25;
-}
+.picture { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #000; }
+video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: grayscale(1); }
+.strip { min-height: 48px; display: grid; place-items: center; padding: 6px 12px; text-align: center; font-size: 20px; font-weight: 700; line-height: 1.25; }
 .strip p { margin: 0; font-variant-numeric: tabular-nums; }
 #countdown:empty { display: none; }
 /* Still read out by screen readers, which shouldn't hear every second. */
 #status:has(+ #countdown:not(:empty)) { position: absolute; clip-path: inset(50%); }
-.stage:is([data-state="listening"], [data-state="reading"]) { --edge: var(--live); }
 .stage:is([data-state="listening"], [data-state="reading"], [data-state="reviewing"]) video { filter: none; }
+.stage:is([data-state="listening"], [data-state="reading"]) { --frame: var(--live); }
 .stage:is([data-state="listening"], [data-state="reading"]) .strip { background: var(--live); color: var(--on-live); }
-.stage:is([data-state="starting"], [data-state="waiting"]) { --edge: var(--accent); }
-.stage:is([data-state="starting"], [data-state="waiting"]) .strip { background: var(--accent); color: var(--on-accent); }
 .stage[data-state="reading"] { animation: pulse 1.4s ease-in-out infinite; }
-/* The review looks different on every side: hands give commands here. */
-.stage[data-state="reviewing"] { --edge: var(--review); border-style: dashed; }
-.stage[data-state="reviewing"] .strip {
-  --left: 1; color: var(--on-review);
-  background: linear-gradient(90deg, var(--review) calc(var(--left) * 100%), var(--review-gone) 0);
-}
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--live) 45%, transparent); } }
+.stage:is([data-state="starting"], [data-state="waiting"]) { --frame: var(--wait); }
+.stage:is([data-state="starting"], [data-state="waiting"]) .strip {
+  color: var(--on-wait); background: repeating-linear-gradient(-45deg, var(--wait) 0 12px, var(--wait-gone) 12px 24px);
+}
+/* The review looks different on every side: hands give commands here. */
+.stage[data-state="reviewing"] { --frame: var(--edge); border-style: dashed; }
+.stage[data-state="reviewing"] .strip {
+  --left: 1; color: var(--on-wait);
+  background: linear-gradient(90deg, var(--wait) calc(var(--left) * 100%), var(--wait-gone) 0);
+}
 @media (prefers-reduced-motion: reduce) {
   .translating span { animation: none; }
   .stage[data-state="reading"] { animation: none; box-shadow: 0 0 0 6px color-mix(in srgb, var(--live) 45%, transparent); }
 }
-.start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; color: #d5dbe2; }
-.start button { font-size: 19px; padding: 14px 22px; }
+.start { position: absolute; inset: 0; display: grid; place-content: center; }
+.start button { font-size: 18px; padding: 13px 24px; }
+.start button.primary:hover:enabled { background: #fff; border-color: #fff; color: #1d1b16; }
 .stage:not([data-state="off"]) .start { display: none; }
 
 /* A small half-moon in each top corner. It fills from one side to the other. */
@@ -129,106 +135,100 @@ video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); fil
   --hold: 0;
   position: absolute; top: 0; width: 13%; aspect-ratio: 2; overflow: hidden; border-radius: 0 0 99px 99px;
   color: #fff; transition: opacity .2s;
-  background: conic-gradient(from 90deg at 50% 0, #ffc44d calc(var(--hold) * 180deg), rgb(0 0 0 / .7) 0);
+  background: conic-gradient(from 90deg at 50% 0, #f7bf33 calc(var(--hold) * 180deg), rgb(0 0 0 / .7) 0);
 }
 .corner.left { left: 1.5%; }
 .corner.right { right: 1.5%; }
 .corner.faint:not(.near) { opacity: .4; }
 .corner svg { display: block; width: 100%; height: 100%; stroke-width: 3; }
-svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+[data-gesture] { flex: none; display: inline-flex; }
+[data-gesture] svg { width: 27px; height: 27px; }
 
 /* ---- One row, always the same height: a tip, or the four things to do with a message ---- */
-.actions { height: 72px; margin-top: 10px; display: grid; }
-.tip { margin: 0; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--soft); font-size: 15px; }
-.tip svg { flex: 0 0 40px; height: 20px; stroke-width: 3; }
+.actions { height: 68px; margin: 14px 0; display: grid; }
+.tip { margin: 0; color: var(--soft); font-size: 15px; }
 /* A reference for the hands. It can be clicked too, but shouldn't look as if it must be. */
-.gestures {
-  display: grid; grid-template-columns: repeat(2, 1fr); padding: 3px 6px;
-  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); border-radius: 10px;
-}
+.gestures { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 16px; }
 .gestures button {
   --hold: 0;
-  display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: 6px;
-  color: var(--text); font-size: 16px; line-height: 1; white-space: nowrap;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 60%, transparent) calc(var(--hold) * 100%), transparent 0);
+  display: flex; align-items: center; gap: 10px; padding: 0 8px; border: 0; color: var(--ink); font-weight: 400; line-height: 1; white-space: nowrap;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--wait) 85%, var(--bg)) calc(var(--hold) * 100%), transparent 0);
 }
-.gestures b { font-weight: 500; }
-.gestures i { font-style: normal; font-size: 21px; }
+@media (prefers-color-scheme: dark) { .gestures button { background: linear-gradient(90deg, color-mix(in srgb, var(--wait) 45%, var(--bg)) calc(var(--hold) * 100%), transparent 0); } }
+.gestures button:hover:enabled { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; background: none; }
+.gestures b { font-weight: inherit; }
 /* If hands can't be read, these are ordinary buttons. */
-.gestures.no-gestures { grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0; border: 0; }
-.gestures.no-gestures button { justify-content: center; padding: 4px; font-size: 14px; background: var(--panel); border: 1px solid var(--line); }
-.gestures.no-gestures button.primary { background: var(--action); color: var(--on-action); }
+.gestures.no-gestures { grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: center; }
+.gestures.no-gestures button { justify-content: center; height: 46px; padding: 4px; font-size: 14px; font-weight: 600; border: 1.5px solid var(--ink); }
+.gestures.no-gestures button.primary { background: var(--action); border-color: var(--action); color: var(--on-action); }
 .gestures.no-gestures i { display: none; }
-
 .waiting { align-items: center; margin: 0; }
 
-.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.toggle { display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; border-radius: 24px; padding: 0 12px; }
-.toggle svg { width: 24px; height: 24px; }
-.toggle .slash { stroke: var(--slash); stroke-width: 2.5; }
-.toggle[aria-pressed="true"] { background: var(--live); border-color: var(--live); color: var(--on-live); }
-.toggle[aria-pressed="true"] .slash { display: none; }
+.controls { display: grid; grid-template-columns: 1fr 1fr; }
+.toggle { display: flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 8px; }
+.toggle + .toggle { border-left: 0; }
+.toggle svg { width: 22px; height: 22px; }
+.toggle[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.toggle[aria-pressed="true"] + .toggle[aria-pressed="true"] { box-shadow: inset 1.5px 0 var(--bg); }
 /* The next thing to press. */
 .stage[data-state="preview"] ~ .controls #hand-button { background: var(--action); border-color: var(--action); color: var(--on-action); }
-.stage[data-state="preview"] ~ .controls #hand-button .slash { stroke: currentColor; }
 
-.slider { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 15px; }
-.slider input { flex: 1; min-width: 0; padding: 0; accent-color: var(--action); }
-.slider output { min-width: 5.2em; text-align: right; font-variant-numeric: tabular-nums; }
-.option { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 15px; }
-.option + .note { margin: 2px 60px 10px 0; line-height: 1.3; }
-.message { padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+/* ---- Choices, each on a line of its own ---- */
+.slider, .option { display: flex; align-items: center; gap: 14px; min-height: 46px; font-size: 15px; }
+.option { justify-content: space-between; border-top: 1px solid var(--line); }
+:is(.slider, .option) label { font-weight: 400; }
+.option + .note { margin: -8px 60px 12px 0; }
+.slider input {
+  --at: 0;
+  appearance: none; flex: 1; min-width: 0; height: 24px; padding: 0; border: 0;
+  background: linear-gradient(90deg, var(--ink) calc(var(--at) * 100%), var(--line) 0) center / 100% 3px no-repeat;
+}
+.slider input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); cursor: pointer; }
+.slider output { min-width: 5em; text-align: right; font-variant-numeric: tabular-nums; }
+.message { margin: 12px 0; padding: 2px 0 2px 12px; border-left: 4px solid var(--ink); }
 .message:empty { display: none; }
+.switch { appearance: none; flex: none; position: relative; width: 42px; height: 24px; margin: 0; padding: 0; border-radius: 99px; cursor: pointer; }
+.switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--ink); transition: left .12s; }
+.switch:checked { background: var(--ink); }
+.switch:checked::before { left: 21px; background: var(--bg); }
 
 /* ---- How to use ---- */
-.help { flex: none; padding: 4px 11px; border-radius: 99px; font-size: 14px; color: var(--action); border-color: var(--action); background: none; }
-@media (prefers-color-scheme: dark) { .help { color: var(--review); border-color: var(--review); } }
 .guide {
-  inset: 58px 12px auto; margin: 0 auto; max-width: 480px; max-height: calc(100vh - 70px); overflow: auto; padding: 4px 18px 18px;
-  color: var(--text); background: var(--panel); border: 2px solid var(--review); border-radius: 14px;
-  box-shadow: 0 12px 40px rgb(0 0 0 / .45); font-size: 16px;
+  inset: 54px 14px auto; margin: 0 auto; max-width: 452px; max-height: calc(100vh - 68px); overflow: auto; padding: 6px 22px 22px;
+  color: var(--ink); background: var(--bg); border: 1.5px solid var(--ink);
 }
-.guide h2 { margin-top: 14px; }
-.guide ol { margin: 8px 0; padding-left: 22px; }
-.guide ol li { margin: 4px 0; padding: 0; background: none; }
-.guide ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
-.guide ul li { margin: 0; padding: 8px 10px; font-size: 15px; background: var(--bg); }
-.corners { display: flex; align-items: center; gap: 14px; }
-.corners svg { flex: 0 0 96px; }
-.corners .target { stroke: var(--review); stroke-width: 2.5; }
-.guide i { font-style: normal; font-size: 20px; }
+.guide::backdrop { background: rgb(0 0 0 / .35); }
+.guide h2 { margin-top: 16px; }
+.guide ol { margin: 10px 0; padding-left: 20px; }
+.guide ol li { margin: 6px 0; padding: 0; border: 0; }
+.guide ul { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 14px 0 18px; }
+.guide ul li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; }
+.corners { display: flex; align-items: center; gap: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.corners svg { flex: 0 0 92px; }
+.corners .target { stroke: var(--action); stroke-width: 2.5; }
 
 /* ---- Settings: names on the left, controls on the right ---- */
-details { margin-top: 16px; }
-summary { cursor: pointer; color: var(--soft); font-weight: 600; }
-.table { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; margin-top: 8px; font-size: 16px; overflow-x: clip; }
-.table > :is(label, span) { position: relative; padding: 12px 0; font-weight: 400; }
-/* A line across both columns. */
-.table > :is(label, span)::before {
-  content: ""; position: absolute; top: 0; left: 0; width: 100vw; border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
-}
+details { border-top: 1px solid var(--line); }
+summary { display: flex; justify-content: space-between; align-items: center; min-height: 46px; cursor: pointer; font-size: 15px; list-style: none; }
+summary::after { content: "+"; font-size: 20px; }
+details[open] > summary::after { content: "\2212"; }
+.table { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; font-size: 15px; }
+.table > :is(label, span) { padding: 11px 0; font-weight: 400; }
 .table > :is(select, button, input, .keys) { justify-self: end; }
-.table > .keys { font-size: 14px; }
-.keys i { font-style: normal; font-size: 20px; vertical-align: -2px; }
-h3 { margin: 18px 0 0; font-size: 16px; }
-.table > :is(select, button) { padding: 7px 12px; font-size: 15px; max-width: 236px; }
-.table > .note { grid-column: 1 / -1; margin: -6px 0 12px; }
-kbd { padding: 3px 10px; font: 600 14px system-ui, sans-serif; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; }
-.switch {
-  appearance: none; position: relative; width: 48px; height: 28px; margin: 0; padding: 0; border-radius: 99px; cursor: pointer;
-}
-.switch::before {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--line); transition: left .15s;
-}
-.switch:checked { background: var(--live); border-color: var(--live); }
-.switch:checked::before { left: 23px; background: var(--on-live); }
+.table > :is(select, button) { padding: 6px 10px; font-size: 14px; max-width: 220px; }
+.table > .note { grid-column: 1 / -1; margin: -8px 0 10px; }
+.table > select + .note { margin-top: 0; }
+.keys { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+details details { margin: 18px 0; border-bottom: 1px solid var(--line); }
+kbd { padding: 1px 8px; font: inherit; border: 1.5px solid var(--ink); }
 
 /* ---- Practice mode's list ---- */
 ul { list-style: none; padding: 0; }
-li { margin: 10px 0; padding: 10px 14px; overflow-wrap: anywhere; background: var(--panel); border-radius: 8px; }
+li { margin: 0; padding: 14px 0; overflow-wrap: anywhere; border-top: 1px solid var(--line); }
 li p { margin: 0; font-size: 19px; }
 li .live { color: var(--soft); font-size: 16px; }
 li label { display: block; margin: 14px 0 6px; }
-li input { width: 100%; margin-top: 6px; background: var(--bg); }
-li button { background: var(--bg); padding: 6px 14px; }
-li button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+li input { width: 100%; margin-top: 6px; }
+li button { padding: 5px 12px; }
+li button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }

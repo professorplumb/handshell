@@ -12,6 +12,7 @@ Handshell ASL translates your signing into text with [Sign-Speak](https://www.si
 | Nobody, just to try the translation | Nothing. Open [practice mode](https://handshell.onrender.com) |
 
 **You need:**
+- A Mac. We've only tested on macOS.
 - Google Chrome and a camera.
 - An invite code (testers) or your own Sign-Speak API key (judges). Your key goes only to Sign-Speak and is never saved to disk.
 
@@ -71,7 +72,7 @@ claude plugin update handshell@handshell
 
 ## Codex plugin
 
-You also need [Node](https://nodejs.org) 24 or later. Tested on macOS.
+You also need [Node](https://nodejs.org) 24 or later.
 
 **Install**
 
@@ -151,7 +152,7 @@ Before your first message, Handshell ASL gives the agent a short introduction, o
 
 So a message doesn't have to be perfect to work. If the agent still misunderstands, just correct it.
 
-The plugins send the introduction when you start Handshell ASL. In the Chrome extension, it's added to your first signed message, unless you choose **Don't add**. To send it by itself first, click **View**, then **Put in chat**. The full text is in [`src/common/prompt.js`](src/common/prompt.js).
+The plugins send the introduction when you start Handshell ASL. You won't see it there. Websites have no hidden place for it, so the Chrome extension adds a shorter version below your first signed message in each chat. Both are in [`src/common/prompt.js`](src/common/prompt.js).
 
 With the plugins, if the live translation differed from the final one, the agent gets both.
 

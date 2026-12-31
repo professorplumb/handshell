@@ -4054,7 +4054,16 @@ How to respond:
 - Do not comment on the person's English or signing. Reply in clear English, without oversimplifying technical ideas.`;
 var INTRO = `${RULES}
 - "[Signed in ASL. Could also be: ...]" adds a second translation of the same signing. Either, both or neither may be right.`;
-var INTRO_LINE = RULES.replace(/\s*\n+(- )?/g, " ");
+var NOTE_TITLE = "A note about my messages, from Handshell ASL:";
+var INTRO_NOTE = `${NOTE_TITLE}
+
+"[Signed in ASL]" marks a machine translation of my signing. It can read as fluent English and still be wrong, so work out what I mean from our conversation.
+
+Common mistakes: questions turn into statements, opposites swap ("upload" becomes "download"), spelled-out names become common words, and software terms get an everyday meaning ("insect" for a bug).
+
+"[Edit]" marks my correction. Follow it over the text before it.
+
+Show how you understood me as you start your reply. If two readings would lead to different answers, ask me one short question. Please don't comment on my English or signing.`;
 
 // src/common/reasons.js
 var BUSY = "Sign-Speak is busy. Try again in a few minutes.";
@@ -4247,8 +4256,7 @@ function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeO
   function holding() {
     const { target } = hands2.held ?? {};
     if (!target || target === "hand") return "Paused while your hand is up";
-    const [picture, name] = $(target).children;
-    return `${picture.textContent} ${name.textContent}`;
+    return `Hold to ${$(target).textContent.trim().toLowerCase()}`;
   }
   const NOTES = {
     countdown: (left) => `${action()} in ${left}`,
@@ -4330,6 +4338,8 @@ function startReviewBox({ app: app2, hands: hands2, say: say2, action, describeO
   Object.assign(hands2.commands, { cancel, send: sendNow });
   $("review-setting").hidden = false;
   const showSeconds = () => {
+    const { min, max } = $("seconds");
+    $("seconds").style.setProperty("--at", (review.seconds - min) / (max - min));
     $("seconds-value").textContent = `${review.seconds} seconds`;
   };
   $("seconds").value = String(review.seconds);
@@ -4415,17 +4425,28 @@ var App = class {
   }
 };
 
+// src/common/icons.js
+var GESTURE_ICONS = {
+  send: '<path d="M7.5 11l3-6.6a1.75 1.75 0 0 1 3.3 1.1L13 9.5h5a1.65 1.65 0 0 1 .5 3.2a1.6 1.6 0 0 1-.4 2.9a1.55 1.55 0 0 1-.8 2.6a1.5 1.5 0 0 1-1.4 2.1H10.5L7.5 19.1M3 10.5h4.5v9.5H3z"/>',
+  cancel: '<path transform="matrix(1 0 0 -1 0 24)" d="M7.5 11l3-6.6a1.75 1.75 0 0 1 3.3 1.1L13 9.5h5a1.65 1.65 0 0 1 .5 3.2a1.6 1.6 0 0 1-.4 2.9a1.55 1.55 0 0 1-.8 2.6a1.5 1.5 0 0 1-1.4 2.1H10.5L7.5 19.1M3 10.5h4.5v9.5H3z"/>',
+  edit: '<path d="M5 13v-2.8a1.6 1.6 0 0 1 3.2 0V13a1.6 1.6 0 0 1-3.2 0v4c0 3.2 2.6 5.3 6.7 5.3s6.7-2.5 6.7-6.1c0-1.4-.5-2.3-1.4-3V3a1.4 1.4 0 0 0-2.8 0v9.2M8.2 10.2v-.8a1.5 1.5 0 0 1 3 0v2.9M11.2 9.4v-.6a1.5 1.5 0 0 1 3 0M8.2 11.5c.1.7.4 1.1.9 1.3M17 13.2c-1.3-.7-2.7-.9-4.3-.9h-2.3a1.25 1.25 0 0 0 0 2.5h2.2c1.4 0 2.1.8 2.1 2.1"/>',
+  add: '<path d="M4.2 14.5 3.3 9a1.2 1.2 0 0 1 2.4-.4l.9 3.9L5.8 5a1.3 1.3 0 0 1 2.6-.25l.8 6.75L9 3a1.35 1.35 0 0 1 2.7 0l.2 8.5.5-7.2a1.3 1.3 0 0 1 2.6.2l-.3 9.3c1.2.2 2-.4 2.8-1.1.8-.7 1.6-1.1 2.5-1.1a1.15 1.15 0 0 1 .5 2.2C18 15 18.2 22.3 11.6 22.3c-5 0-6.5-2.8-7.4-7.8z"/>'
+};
+
 // src/common/button.js
 var ICONS = {
   camera: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
   hand: '<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'
 };
-var icon = (name, more = "") => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}${more}</svg>`;
+var icon = (name, icons = ICONS) => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
+function drawGestures() {
+  for (const place of document.querySelectorAll("[data-gesture]")) place.innerHTML = icon(place.dataset.gesture, GESTURE_ICONS);
+}
 function toggleButton(app2, { id, icon: picture, name, press, isOn }) {
   const button = document.createElement("button");
   button.id = id;
   button.className = "toggle";
-  button.innerHTML = `${icon(picture, '<path class="slash" d="M2 2l20 20"/>')}<span></span>`;
+  button.innerHTML = `${icon(picture)}<span></span>`;
   button.onclick = () => app2.dispatch(press);
   app2.subscribe(({ state }) => {
     button.setAttribute("aria-pressed", isOn(state));
@@ -4639,7 +4660,8 @@ var Hands = class {
   #reader;
   #loading = null;
   #timer = null;
-  constructor(app2, video, { log, onHold, onWorking, load = loadDetector }) {
+  constructor(app2, video, { log, onHold, onWorking, onCommand = () => {
+  }, load = loadDetector }) {
     this.#app = app2;
     this.#video = video;
     this.#log = log;
@@ -4655,6 +4677,7 @@ var Hands = class {
       onRaised: (isRaised) => app2.dispatch(isRaised ? "raised" : "lowered"),
       onCommand: (command) => {
         log({ type: "gesture", state: command });
+        onCommand(command);
         if (this.commands[command]) this.commands[command]();
         else app2.dispatch(command);
       }
@@ -4711,19 +4734,26 @@ function showHands(app2) {
   });
   $3("picture").append(...corners);
   let isWorking = false;
+  function tip() {
+    if (app2.state === "off") return "The spacebar turns signing on, too.";
+    if (!isWorking || localStorage.getItem("corner-used")) return "";
+    return `Point at a top corner to turn signing ${isConnected(app2.state) ? "off" : "on"}.`;
+  }
   function draw() {
     for (const corner of corners) {
       corner.hidden = !isWorking || !isCameraOn(app2.state);
       corner.classList.toggle("faint", isConnected(app2.state));
     }
     $3("review").classList.toggle("no-gestures", !isWorking);
-    const action = isConnected(app2.state) ? "off" : "on";
-    $3("tip").innerHTML = isWorking && isCameraOn(app2.state) ? `${TARGET}<span>To turn signing ${action}, hold <b>one finger</b> on a top corner for a second.</span>` : `<span>You can also turn signing ${action} with the <b>spacebar</b>.</span>`;
+    $3("tip").textContent = tip();
   }
   app2.subscribe(({ state, previous }) => {
     if (state !== previous || state === "off") draw();
   });
   return {
+    used(command) {
+      if (command === "hand") localStorage.setItem("corner-used", "yes");
+    },
     show(working) {
       isWorking = working;
       draw();
@@ -5150,12 +5180,14 @@ function startStudio({ mint, usesKey: usesKey2, onAccessProblem, explainFirst = 
     if (isSigningOn(app2.state)) say2("Turn signing off and on to use the new model.");
   });
   remember($4("pause"), "pause", "1000");
+  drawGestures();
   const camera = new Camera(app2, $4("video"));
   const guide = showHands(app2);
   const hands2 = new Hands(app2, $4("video"), {
     log: (detail) => record("hands", detail),
     onHold: guide.hold,
-    onWorking: () => guide.show(hands2)
+    onWorking: () => guide.show(hands2),
+    onCommand: guide.used
   });
   new Session(app2, {
     camera,
@@ -5383,7 +5415,6 @@ var isSending = () => $5("auto-send").checked;
 $5("auto-send").checked = localStorage.getItem("auto-send") === "yes";
 function showAutoSend() {
   for (const name of [$5("send").querySelector("b"), $5("waiting-send")]) name.textContent = isSending() ? "Send" : "Put in chat";
-  $5("add-intro").textContent = isSending() ? "Send to chat" : "Put in chat";
 }
 $5("auto-send").onchange = () => {
   localStorage.setItem("auto-send", isSending() ? "yes" : "no");
@@ -5395,11 +5426,11 @@ var NOT_SENT = {
   had_text: "The chat box already had text, so nothing was sent. Check it, then press Send there.",
   not_sent: "Handshell ASL couldn't press Send. Press it in the chat."
 };
-async function putInChat(type, name, data = {}) {
+async function putInChat(text) {
   await refresh();
-  const { isSent, notSent } = await askPage(type, { ...data, withIntro: !introduced.has(), isSending: isSending() });
-  record("chat", { type, state: isSent ? "sent" : notSent ?? "added" });
-  say(isSent ? `${name} was sent.` : NOT_SENT[notSent] ?? `${name} is in the chat box. Press Send there when you are ready.`);
+  const { isSent, notSent } = await askPage("addSigned", { text, withIntro: !introduced.has(), isSending: isSending() });
+  record("chat", { type: "addSigned", state: isSent ? "sent" : notSent ?? "added" });
+  say(isSent ? "Your message was sent." : NOT_SENT[notSent] ?? "Your message is in the chat box. Press Send there when you are ready.");
   void refresh();
   return isSent ? "Sent" : notSent ? "Check the chat" : "In the chat box";
 }
@@ -5408,24 +5439,20 @@ startReviewBox({
   hands,
   say,
   action: () => isSending() ? "Sending" : "Adding to chat",
-  send: (text) => putInChat("addSigned", "Your message", { text })
+  send: putInChat
 });
-$5("intro").value = INTRO_LINE;
+$5("intro").textContent = INTRO_NOTE;
 $5("view-intro").onclick = () => {
-  $5("intro-more").hidden = !$5("intro-more").hidden;
-  $5("view-intro").setAttribute("aria-expanded", !$5("intro-more").hidden);
+  $5("intro").hidden = !$5("intro").hidden;
+  $5("view-intro").textContent = $5("intro").hidden ? "Read it" : "Hide it";
+  $5("view-intro").setAttribute("aria-expanded", !$5("intro").hidden);
 };
-$5("close-intro").onclick = () => {
-  introduced.add();
-  $5("intro-card").hidden = true;
-};
-$5("add-intro").onclick = () => putInChat("addIntro", "The introduction").catch((error) => say(error.message));
 async function refresh() {
   const url = (await chrome.tabs.get(tabId).catch(() => null))?.url;
   const site = siteFor(url);
   if (!site) return;
   introduced.follow(url);
-  $5("site").textContent = `To: ${site.name}`;
+  $5("site").textContent = site.name;
   document.querySelectorAll(".agent").forEach((e2) => {
     e2.textContent = site.name;
   });

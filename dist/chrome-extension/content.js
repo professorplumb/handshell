@@ -30,10 +30,19 @@ How to respond:
 - Do not comment on the person's English or signing. Reply in clear English, without oversimplifying technical ideas.`;
   var INTRO = `${RULES}
 - "[Signed in ASL. Could also be: ...]" adds a second translation of the same signing. Either, both or neither may be right.`;
-  var INTRO_LINE = RULES.replace(/\s*\n+(- )?/g, " ");
-  var INTRO_ONLY = "For now, just say that you are ready.";
-  var hasIntro = (text) => text.includes(OPENING);
-  var isMarked = (text) => text.replace(INTRO_LINE, "").includes("[Signed in ASL");
+  var NOTE_TITLE = "A note about my messages, from Handshell ASL:";
+  var INTRO_NOTE = `${NOTE_TITLE}
+
+"[Signed in ASL]" marks a machine translation of my signing. It can read as fluent English and still be wrong, so work out what I mean from our conversation.
+
+Common mistakes: questions turn into statements, opposites swap ("upload" becomes "download"), spelled-out names become common words, and software terms get an everyday meaning ("insect" for a bug).
+
+"[Edit]" marks my correction. Follow it over the text before it.
+
+Show how you understood me as you start your reply. If two readings would lead to different answers, ask me one short question. Please don't comment on my English or signing.`;
+  var squash = (text) => text.replace(/\s+/g, " ");
+  var hasIntro = (text) => [OPENING, NOTE_TITLE].some((start) => squash(text).includes(start));
+  var isMarked = (text) => squash(text).replace(squash(INTRO_NOTE), "").includes("[Signed in ASL");
   function mark({ text, other }) {
     const reading = other?.replace(/\s+/g, " ").replace(/"/g, "'");
     return `[Signed in ASL${reading ? `. Could also be: "${reading}"` : ""}] ${text}`;
@@ -60,9 +69,9 @@ How to respond:
     }
     return null;
   }
-  var squash = (text) => text.replace(/\s+/g, " ").trim();
+  var squash2 = (text) => text.replace(/\s+/g, " ").trim();
   var isPlain = (input) => input instanceof HTMLTextAreaElement;
-  var read = (input) => squash(isPlain(input) ? input.value : input.innerText);
+  var read = (input) => squash2(isPlain(input) ? input.value : input.innerText);
   function moveCursorToEnd(input) {
     input.focus();
     if (isPlain(input)) return input.setSelectionRange(input.value.length, input.value.length);
@@ -100,29 +109,43 @@ How to respond:
     const isSent = await waitFor(() => !input.isConnected || !read(input), 2500);
     return isSent ? { ok: true, isSent: true } : { ok: true, notSent: "not_sent" };
   }
-  async function add(compose, isSending) {
+  function insert(input, text) {
+    if (text.includes("\n") && !isPlain(input)) {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      if (!input.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }))) return;
+      text = text.replace(/\s*\n\s*/g, " ");
+    }
+    document.execCommand("insertText", false, text);
+  }
+  async function add(compose2, isSending) {
     const input = findInput();
     if (!input) return { error: "no_chat_box" };
     const before = read(input);
-    const text = compose(before);
+    const text = compose2(before);
     if (!text) return { ok: true };
     moveCursorToEnd(input);
-    document.execCommand("insertText", false, before ? ` ${text}` : text);
-    await wait(50);
-    if (read(input) !== squash(`${before} ${text}`)) return { error: "not_inserted" };
+    insert(input, !before || text.startsWith("\n") ? text : ` ${text}`);
+    if (!await waitFor(() => read(input) === squash2(`${before} ${text}`), 600)) return { error: "not_inserted" };
     if (!isSending) return { ok: true };
     return before ? { ok: true, notSent: "had_text" } : send(input);
   }
   function findIntro() {
     const input = findInput();
     const isWaiting = !!input && hasIntro(read(input));
-    return { isWaiting, isIntroduced: isWaiting || hasIntro(squash(document.body.innerText)) };
+    return { isWaiting, isIntroduced: isWaiting || hasIntro(squash2(document.body.innerText)) };
   }
-  var addIntro = (isSending) => add(() => findIntro().isIntroduced ? "" : `${INTRO_LINE} ${INTRO_ONLY}`, isSending);
-  var addSigned = (signed, { withIntro, isSending }) => add((before) => [
-    withIntro && !findIntro().isIntroduced && INTRO_LINE,
-    isMarked(before) ? squash(signed) : mark({ text: squash(signed) })
-  ].filter(Boolean).join(" "), isSending);
+  function compose(before, signed, needsIntro) {
+    const text = squash2(signed);
+    if (hasIntro(before)) return `
+
+${mark({ text })}`;
+    const message = isMarked(before) ? text : mark({ text });
+    return needsIntro ? `${message}
+
+${INTRO_NOTE}` : message;
+  }
+  var addSigned = (signed, { withIntro, isSending }) => add((before) => compose(before, signed, withIntro && !findIntro().isIntroduced), isSending);
 
   // src/common/icons.js
   var HANDSHELL_ICON = '<path d="M9.60 2.16 L12.48 7.20 C13.82 9.98 12 12.91 8.64 12.91 L3.17 13.15 A0.77 0.77 0 0 1 2.93 11.62 L5.95 10.75 L1.58 8.54 A0.77 0.77 0 0 1 2.06 7.10 L5.66 8.26 L2.35 5.33 A0.77 0.77 0 0 1 3.36 4.13 L7.20 6.67 L4.94 3.12 A0.77 0.77 0 0 1 6.29 2.30 L9.17 5.71 L8.02 2.59 A0.82 0.82 0 0 1 9.60 2.16 Z"/><path d="M10.03 14.78 L10.85 18.48 C11.42 21.02 13.44 22.13 15.60 22.13 C17.04 22.13 18 21.50 18.82 20.69 L22.75 16.85 A0.77 0.77 0 0 0 21.89 15.60 L19.20 16.94 L22.18 13.30 A0.82 0.82 0 0 0 20.88 12.24 L17.86 15.36 L19.97 11.33 A0.82 0.82 0 0 0 18.53 10.51 L15.79 14.40 L16.66 10.94 A0.82 0.82 0 0 0 15.07 10.51 L12.72 15.89 L11.52 14.35 A0.82 0.82 0 0 0 10.03 14.78 Z"/><path d="M13.44 3.41 Q18.82 3.98 20.21 8.64M14.02 5.66 Q17.14 6.29 18.10 8.78M2.02 15.02 Q3.26 19.68 7.92 20.40M4.08 15.02 Q5.18 17.76 8.26 18.29"/>';
@@ -360,7 +383,6 @@ How to respond:
   // src/chrome-extension/content.js
   var REQUESTS = {
     addSigned: ({ text, ...options }) => addSigned(text, options),
-    addIntro: ({ isSending }) => addIntro(isSending),
     look: async () => ({ ...findIntro(), button: describePlacement() })
   };
   globalThis.stopHandshell?.();

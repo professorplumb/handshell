@@ -149,7 +149,6 @@ async function askPage({ tabId, ...message }) {
 }
 var REQUESTS = {
   addSigned: askPage,
-  addIntro: askPage,
   look: askPage,
   hasAccess,
   useInvite: ({ value }) => useInvite(value),

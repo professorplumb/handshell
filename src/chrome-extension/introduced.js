@@ -1,5 +1,5 @@
 /**
- * Which chats need no introduction: it was sent there, or the person closed it.
+ * Which chats need no introduction: it was already sent there.
  * Sites don't always keep a whole chat on the page, so looking there isn't enough.
  * Only chat addresses are kept, on this computer.
  */

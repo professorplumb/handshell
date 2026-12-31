@@ -2,7 +2,7 @@
  * The camera, signing buttons and settings. The web page and the Chrome
  * extension's panel both use this, with the same element ids.
  */
-import { toggleButton } from './button.js'
+import { drawGestures, toggleButton } from './button.js'
 import { Camera } from './camera.js'
 import { record, recordSignSpeak, saveLog } from './log.js'
 import { Hands } from './hands.js'
@@ -68,12 +68,14 @@ export function startStudio({ mint, usesKey, onAccessProblem, explainFirst = () 
   })
   remember($('pause'), 'pause', '1000')
 
+  drawGestures()
   const camera = new Camera(app, $('video'))
   const guide = showHands(app)
   const hands = new Hands(app, $('video'), {
     log: detail => record('hands', detail),
     onHold: guide.hold,
     onWorking: () => guide.show(hands),
+    onCommand: guide.used,
   })
   new Session(app, {
     camera,

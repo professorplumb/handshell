@@ -47,7 +47,7 @@ export class Hands {
   #loading = null
   #timer = null
 
-  constructor(app, video, { log, onHold, onWorking, load = loadDetector }) {
+  constructor(app, video, { log, onHold, onWorking, onCommand = () => {}, load = loadDetector }) {
     this.#app = app
     this.#video = video
     this.#log = log
@@ -64,6 +64,7 @@ export class Hands {
       onRaised: isRaised => app.dispatch(isRaised ? 'raised' : 'lowered'),
       onCommand: command => {
         log({ type: 'gesture', state: command })
+        onCommand(command)
         if (this.commands[command]) this.commands[command]()
         else app.dispatch(command)
       },

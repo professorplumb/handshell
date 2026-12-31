@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>Handshell ASL</title>
+  <link rel="preload" href="vendor/atkinson.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="panel.css">
   <script type="module" src="panel.js"></script>
 </head>
@@ -21,10 +22,10 @@
       <li>Check the English before the countdown ends. Or hold a gesture for one second:</li>
     </ol>
     <ul>
-      <li><i>👍</i> Send now</li>
-      <li><i>👎</i> Cancel</li>
-      <li><i>☝️</i> Edit</li>
-      <li><i>✋</i> Add more</li>
+      <li><i data-gesture="send"></i> Send now</li>
+      <li><i data-gesture="cancel"></i> Cancel</li>
+      <li><i data-gesture="edit"></i> Edit</li>
+      <li><i data-gesture="add"></i> Add more</li>
     </ul>
     <div class="corners">
       <svg viewBox="0 0 96 72" aria-hidden="true">
@@ -45,6 +46,7 @@
     <section id="setup" hidden>
       <h2>Sign to your AI agent in ASL</h2>
       <p>Handshell ASL turns your signing into English. You check it before it's sent.</p>
+      <p class="note">While signing is on, live video goes to Sign-Speak for translation. We never save it.</p>
       <p id="setup-message" class="message" role="alert"></p>
       <form id="invite-form">
         <label for="invite">I have an invite code</label>
@@ -67,16 +69,9 @@
 
     <section id="studio" hidden>
       <section id="intro-card" class="card" hidden>
-        <div class="line">
-          <p>Your first message includes a note for <span class="agent"></span>.</p>
-          <button id="view-intro" aria-expanded="false" aria-controls="intro-more">View</button>
-          <button id="close-intro">Don't add</button>
-        </div>
-        <div id="intro-more" hidden>
-          <textarea id="intro" rows="5" readonly aria-label="Note"></textarea>
-          <p class="note">It explains that your messages are translated signing. You can also send it by itself first.</p>
-          <button id="add-intro"></button>
-        </div>
+        <p>Your first message adds a note for <span class="agent"></span>.
+          <button id="view-intro" class="link-button" aria-expanded="false" aria-controls="intro">Read it</button></p>
+        <div id="intro" class="paper" hidden></div>
       </section>
 
       <div class="stage" id="camera">
@@ -84,7 +79,6 @@
           <video id="video" autoplay muted playsinline></video>
           <div class="start">
             <button id="start-camera" class="primary">Turn on camera</button>
-            <p>Then turn on signing.</p>
           </div>
         </div>
         <div class="strip" id="strip">
@@ -96,10 +90,10 @@
       <div class="actions">
         <p id="tip" class="tip"></p>
         <div id="review" class="gestures" role="group" aria-label="Gestures" hidden>
-          <button id="send" class="primary"><i aria-hidden="true">👍</i><b>Send</b></button>
-          <button id="cancel"><i aria-hidden="true">👎</i><b>Cancel</b></button>
-          <button id="edit"><i aria-hidden="true">☝️</i><b>Edit</b></button>
-          <button id="add"><i aria-hidden="true">✋</i><b>Add more</b></button>
+          <button id="send" class="primary"><i data-gesture="send"></i><b>Send</b></button>
+          <button id="cancel"><i data-gesture="cancel"></i><b>Cancel</b></button>
+          <button id="edit"><i data-gesture="edit"></i><b>Edit</b></button>
+          <button id="add"><i data-gesture="add"></i><b>Add more</b></button>
         </div>
         <div id="waiting" class="row waiting" hidden>
           <button id="waiting-cancel">Cancel</button>
@@ -109,7 +103,7 @@
 
       <div id="controls" class="controls"></div>
 
-      <label for="text" id="text-label">Your message</label>
+      <label for="text" class="unseen">Your message</label>
       <div class="box">
         <textarea id="text" rows="3" placeholder="Your translation appears here."></textarea>
         <p id="translating" class="translating" aria-hidden="true" hidden></p>
@@ -126,7 +120,7 @@
         <label for="auto-send">Send automatically</label>
         <input id="auto-send" type="checkbox" role="switch" class="switch" aria-describedby="auto-send-note">
       </div>
-      <p id="auto-send-note" class="note">Also presses Send in the chat. Check the site's rules on automated use first.</p>
+      <p id="auto-send-note" class="note">Check the site's rules on automated use first.</p>
 
       <p id="message" class="message" role="status"></p>
 
@@ -139,41 +133,41 @@
             <option value="1000">Medium (1 second)</option>
             <option value="2000">Long (2 seconds)</option>
           </select>
-          <p class="note">The translation starts after this. Choose a longer wait if your sentences get cut off.</p>
+          <p class="note">Choose longer if your sentences get cut off.</p>
           <label for="show-live" id="show-live-label" hidden>Show live translation</label>
           <input id="show-live" type="checkbox" role="switch" class="switch" hidden>
         </div>
         <h3>Shortcuts</h3>
         <div class="table">
           <span>Signing on or off</span>
-          <div class="keys"><kbd>Spacebar</kbd> or <i>☝️</i> in a top corner</div>
+          <div class="keys"><kbd>Spacebar</kbd> or point at a corner</div>
           <span>Send</span>
-          <div class="keys"><i>👍</i></div>
+          <div class="keys"><i data-gesture="send"></i></div>
           <span>Cancel</span>
-          <div class="keys"><kbd>Esc</kbd> or <i>👎</i></div>
+          <div class="keys"><kbd>Esc</kbd> or <i data-gesture="cancel"></i></div>
           <span>Edit</span>
-          <div class="keys"><i>☝️</i></div>
+          <div class="keys"><i data-gesture="edit"></i></div>
           <span>Add more</span>
-          <div class="keys"><i>✋</i></div>
-          <p class="note">Hold a gesture for one second. All but the corners work during the countdown only.</p>
+          <div class="keys"><i data-gesture="add"></i></div>
+          <p class="note">Hold each one for a second. The hands work during the countdown.</p>
         </div>
         <details>
           <summary>Advanced</summary>
           <div class="table">
             <label for="model">IRIS model</label>
             <select id="model"></select>
-            <p class="note">Glimpse can't be chosen, because it can't tell when signing starts and stops. It always does the live text.</p>
+            <p class="note">Glimpse always does the live text. It can't do the rest.</p>
             <span>Test log</span>
             <button id="save-log">Download</button>
             <span>Invite code or API key</span>
             <button id="forget">Change</button>
           </div>
         </details>
+        <p class="note">While signing is on, live video goes to Sign-Speak for translation. Handshell ASL never saves video.</p>
         <p class="note">Powered by the <a href="https://www.sign-speak.com" target="_blank" rel="noopener">Sign-Speak API</a></p>
       </details>
     </section>
   </main>
 
-  <footer>While signing is on, live video goes to Sign-Speak for translation. Handshell ASL never saves video.</footer>
 </body>
 </html>

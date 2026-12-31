@@ -60,7 +60,6 @@ async function askPage({ tabId, ...message }) {
 /** What our own pages may ask for. */
 const REQUESTS = {
   addSigned: askPage,
-  addIntro: askPage,
   look: askPage,
   hasAccess,
   useInvite: ({ value }) => useInvite(value),

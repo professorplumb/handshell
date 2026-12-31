@@ -7,7 +7,8 @@ import { test } from 'node:test'
 import { build } from '../scripts/build.js'
 import { Introduced } from '../src/chrome-extension/introduced.js'
 import { SITES, siteFor } from '../src/chrome-extension/sites.js'
-import { INTRO_LINE, hasIntro, isMarked, mark } from '../src/common/prompt.js'
+import { compose } from '../src/chrome-extension/chat-box.js'
+import { INTRO, INTRO_NOTE, hasIntro, isMarked, mark } from '../src/common/prompt.js'
 
 // People install straight from dist/, so it has to be committed and current.
 test('dist is up to date (if this fails, run pnpm build)', async t => {
@@ -29,16 +30,26 @@ test('messages are marked as signed, with a second reading when there is one', (
 })
 
 test('the introduction does not count as a signed message', () => {
-  assert.ok(!INTRO_LINE.includes('\n'))
-  assert.ok(hasIntro(INTRO_LINE) && !isMarked(INTRO_LINE))
-  assert.ok(isMarked(`${INTRO_LINE} ${mark({ text: 'Fix it.' })}`))
+  assert.ok(INTRO_NOTE.length < 900)
+  assert.ok(hasIntro(INTRO_NOTE) && !isMarked(INTRO_NOTE))
+  assert.ok(hasIntro(INTRO), 'from an earlier version')
+  // Chat boxes give their text back with other line breaks.
+  assert.ok(!isMarked(INTRO_NOTE.replace(/\n+/g, ' ')))
+  assert.ok(isMarked(`${mark({ text: 'Fix it.' })}\n\n${INTRO_NOTE}`))
+})
+
+test('the first message comes before the introduction, and later ones after it', () => {
+  assert.equal(compose('', 'Fix  it.', true), `[Signed in ASL] Fix it.\n\n${INTRO_NOTE}`)
+  assert.equal(compose('', 'Fix it.', false), '[Signed in ASL] Fix it.')
+  assert.equal(compose('[Signed in ASL] Fix it.', 'Now.', false), 'Now.')
+  assert.equal(compose(`[Signed in ASL] Fix it. ${INTRO_NOTE}`, 'Now.', false), '\n\n[Signed in ASL] Now.')
 })
 
 test('a tab without an address has no chat to introduce', () => {
   assert.equal(new Introduced({ getItem: () => null, setItem() {} }).has(), false)
 })
 
-test('chats that were introduced, or closed, stay that way', () => {
+test('chats that were introduced stay that way', () => {
   const store = new Map()
   const storage = { getItem: name => store.get(name) ?? null, setItem: (name, value) => store.set(name, value) }
   const [a, b] = ['https://gemini.google.com/app/0123456789abcdef', 'https://gemini.google.com/app/fedcba9876543210']

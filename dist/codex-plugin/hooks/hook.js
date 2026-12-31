@@ -124,9 +124,19 @@ How to respond:
 - Do not comment on the person's English or signing. Reply in clear English, without oversimplifying technical ideas.`;
 var INTRO = `${RULES}
 - "[Signed in ASL. Could also be: ...]" adds a second translation of the same signing. Either, both or neither may be right.`;
-var INTRO_LINE = RULES.replace(/\s*\n+(- )?/g, " ");
 var INTRO_ONLY = "For now, just say that you are ready.";
-var isMarked = (text) => text.replace(INTRO_LINE, "").includes("[Signed in ASL");
+var NOTE_TITLE = "A note about my messages, from Handshell ASL:";
+var INTRO_NOTE = `${NOTE_TITLE}
+
+"[Signed in ASL]" marks a machine translation of my signing. It can read as fluent English and still be wrong, so work out what I mean from our conversation.
+
+Common mistakes: questions turn into statements, opposites swap ("upload" becomes "download"), spelled-out names become common words, and software terms get an everyday meaning ("insect" for a bug).
+
+"[Edit]" marks my correction. Follow it over the text before it.
+
+Show how you understood me as you start your reply. If two readings would lead to different answers, ask me one short question. Please don't comment on my English or signing.`;
+var squash = (text) => text.replace(/\s+/g, " ");
+var isMarked = (text) => squash(text).replace(squash(INTRO_NOTE), "").includes("[Signed in ASL");
 
 // src/codex-plugin/hooks/runs.js
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";

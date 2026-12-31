@@ -37,7 +37,7 @@ export const TARGETS = {
       await writeFile(join(out, 'manifest.json'), JSON.stringify({ ...manifest, version }, null, 2) + '\n')
       await cp(join(ROOT, 'src/common/icon.svg'), join(out, 'icon.svg'))
       // Chrome doesn't let extensions download code, so the hand detector goes along.
-      for (const file of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'gesture_recognizer.task', 'LICENSE']) {
+      for (const file of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'gesture_recognizer.task', 'LICENSE', 'atkinson.woff2', 'atkinson-LICENSE.txt']) {
         await cp(join(ROOT, 'src/vendor', file), join(out, 'vendor', file))
       }
     },
@@ -62,6 +62,7 @@ export async function build({ outDir = join(ROOT, 'dist'), watch = false } = {})
         outdir: out,
         outbase: src,
         bundle: true,
+        external: ['*.woff2'],
         format,
         platform,
         target: 'es2023',

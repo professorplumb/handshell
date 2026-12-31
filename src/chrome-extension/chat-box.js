@@ -1,5 +1,5 @@
 /** Finds the page's chat box and types into it. */
-import { INTRO_LINE, INTRO_ONLY, hasIntro, isMarked, mark } from '../common/prompt.js'
+import { INTRO_NOTE, hasIntro, isMarked, mark } from '../common/prompt.js'
 import { siteFor } from './sites.js'
 
 const isVisible = element => element.getClientRects().length > 0
@@ -64,6 +64,22 @@ async function send(input) {
 }
 
 /**
+ * Text with paragraphs is pasted, because a rich text box can lose or act on typed
+ * line breaks. If the site doesn't take the paste, it is typed on one line.
+ */
+function insert(input, text) {
+  if (text.includes('\n') && !isPlain(input)) {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', text)
+    if (!input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))) return
+    text = text.replace(/\s*\n\s*/g, ' ')
+  }
+  // Deprecated, but it is the one way that sites treat as typing.
+  // Changing the page directly shows the text, but the site doesn't see it.
+  document.execCommand('insertText', false, text)
+}
+
+/**
  * Adds to whatever is in the box, so nothing the person typed is lost.
  * Text that was already there is theirs to send, so then we never send for them.
  */
@@ -74,11 +90,9 @@ async function add(compose, isSending) {
   const text = compose(before)
   if (!text) return { ok: true }
   moveCursorToEnd(input)
-  // Deprecated, but it is the one way that sites treat as typing.
-  // Changing the page directly shows the text, but the site doesn't see it.
-  document.execCommand('insertText', false, before ? ` ${text}` : text)
-  await wait(50)
-  if (read(input) !== squash(`${before} ${text}`)) return { error: 'not_inserted' }
+  insert(input, !before || text.startsWith('\n') ? text : ` ${text}`)
+  // Some sites take a moment to show what was pasted.
+  if (!await waitFor(() => read(input) === squash(`${before} ${text}`), 600)) return { error: 'not_inserted' }
   if (!isSending) return { ok: true }
   return before ? { ok: true, notSent: 'had_text' } : send(input)
 }
@@ -90,10 +104,17 @@ export function findIntro() {
   return { isWaiting, isIntroduced: isWaiting || hasIntro(squash(document.body.innerText)) }
 }
 
-export const addIntro = isSending => add(() => (findIntro().isIntroduced ? '' : `${INTRO_LINE} ${INTRO_ONLY}`), isSending)
+/**
+ * One mark covers everything signed into the same message. Edits go on the same line.
+ * The introduction goes below the first message. Anything signed after that, before
+ * the message is sent, starts a new paragraph with a mark of its own.
+ */
+export function compose(before, signed, needsIntro) {
+  const text = squash(signed)
+  if (hasIntro(before)) return `\n\n${mark({ text })}`
+  const message = isMarked(before) ? text : mark({ text })
+  return needsIntro ? `${message}\n\n${INTRO_NOTE}` : message
+}
 
-/** One mark covers everything signed into the same message. Edits go on the same line. */
-export const addSigned = (signed, { withIntro, isSending }) => add(before => [
-  withIntro && !findIntro().isIntroduced && INTRO_LINE,
-  isMarked(before) ? squash(signed) : mark({ text: squash(signed) }),
-].filter(Boolean).join(' '), isSending)
+export const addSigned = (signed, { withIntro, isSending }) =>
+  add(before => compose(before, signed, withIntro && !findIntro().isIntroduced), isSending)

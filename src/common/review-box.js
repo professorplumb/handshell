@@ -20,8 +20,7 @@ export function startReviewBox({ app, hands, say, action, describeOther, send })
   function holding() {
     const { target } = hands.held ?? {}
     if (!target || target === 'hand') return 'Paused while your hand is up'
-    const [picture, name] = $(target).children
-    return `${picture.textContent} ${name.textContent}`
+    return `Hold to ${$(target).textContent.trim().toLowerCase()}`
   }
   // What the strip says in each phase. In the others, it gives the app's state.
   const NOTES = {
@@ -107,7 +106,11 @@ export function startReviewBox({ app, hands, say, action, describeOther, send })
   $('add').onclick = () => app.dispatch('add')
   Object.assign(hands.commands, { cancel, send: sendNow })
   $('review-setting').hidden = false
-  const showSeconds = () => { $('seconds-value').textContent = `${review.seconds} seconds` }
+  const showSeconds = () => {
+    const { min, max } = $('seconds')
+    $('seconds').style.setProperty('--at', (review.seconds - min) / (max - min))
+    $('seconds-value').textContent = `${review.seconds} seconds`
+  }
   $('seconds').value = String(review.seconds)
   $('seconds').oninput = () => {
     review.setSeconds(Number($('seconds').value))

@@ -5,3 +5,5 @@ Google's MediaPipe hand detector, used to read gestures on the person's own comp
 - License: Apache 2.0, in `LICENSE`.
 
 **Don't update without checking.** Version 1.5.0 sends usage data to Google every minute. 0.10.21 contains no web addresses. Search any new version for them first.
+
+`atkinson.woff2` is the font: Atkinson Hyperlegible Next, Latin letters only, from `@fontsource-variable/atkinson-hyperlegible-next` on npm. Its license is the SIL Open Font License, in `atkinson-LICENSE.txt`.

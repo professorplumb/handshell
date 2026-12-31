@@ -38,14 +38,31 @@ How to respond:
 export const INTRO = `${RULES}
 - "[Signed in ASL. Could also be: ...]" adds a second translation of the same signing. Either, both or neither may be right.`
 
-/** For chat boxes. On one line, because they treat line breaks differently. */
-export const INTRO_LINE = RULES.replace(/\s*\n+(- )?/g, ' ')
-/** Added when the introduction is sent by itself. */
+/** When an introduction is sent by itself. */
 export const INTRO_ONLY = 'For now, just say that you are ready.'
-export const hasIntro = text => text.includes(OPENING)
+
+const NOTE_TITLE = 'A note about my messages, from Handshell ASL:'
+
+/**
+ * For chat websites, where the person sees it too. So it is short, comes after
+ * their first message, and speaks for them.
+ */
+export const INTRO_NOTE = `${NOTE_TITLE}
+
+"[Signed in ASL]" marks a machine translation of my signing. It can read as fluent English and still be wrong, so work out what I mean from our conversation.
+
+Common mistakes: questions turn into statements, opposites swap ("upload" becomes "download"), spelled-out names become common words, and software terms get an everyday meaning ("insect" for a bug).
+
+"[Edit]" marks my correction. Follow it over the text before it.
+
+Show how you understood me as you start your reply. If two readings would lead to different answers, ask me one short question. Please don't comment on my English or signing.`
+
+const squash = text => text.replace(/\s+/g, ' ')
+/** Also finds the longer one that earlier versions sent. */
+export const hasIntro = text => [OPENING, NOTE_TITLE].some(start => squash(text).includes(start))
 
 /** Is there already a marked message in this text? The introduction doesn't count. */
-export const isMarked = text => text.replace(INTRO_LINE, '').includes('[Signed in ASL')
+export const isMarked = text => squash(text).replace(squash(INTRO_NOTE), '').includes('[Signed in ASL')
 
 /**
  * Marks a message as interpreted, with the second reading when there is one.

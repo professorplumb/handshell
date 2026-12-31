@@ -89,7 +89,7 @@ function sendToAgent() {
       gone ??= { since: Date.now(), checks: 0 }
       if (++gone.checks >= GONE_CHECKS && Date.now() - gone.since > GONE_MS) return end()
     }
-    $('link').textContent = status?.online ? `Connected to ${agent.name}` : `Waiting for ${agent.name}`
+    $('link').textContent = status?.online ? agent.name : `Waiting for ${agent.name}`
     $('link').className = `link ${status?.online ? 'on' : 'off'}`
   }
 

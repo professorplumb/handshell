@@ -17,6 +17,13 @@ export function showHands(app) {
   $('picture').append(...corners)
 
   let isWorking = false
+  /** How to turn signing on by hand, until the person has done it. */
+  function tip() {
+    if (app.state === 'off') return 'The spacebar turns signing on, too.'
+    if (!isWorking || localStorage.getItem('corner-used')) return ''
+    return `Point at a top corner to turn signing ${isConnected(app.state) ? 'off' : 'on'}.`
+  }
+
   function draw() {
     for (const corner of corners) {
       corner.hidden = !isWorking || !isCameraOn(app.state)
@@ -24,13 +31,13 @@ export function showHands(app) {
       corner.classList.toggle('faint', isConnected(app.state))
     }
     $('review').classList.toggle('no-gestures', !isWorking)
-    const action = isConnected(app.state) ? 'off' : 'on'
-    $('tip').innerHTML = isWorking && isCameraOn(app.state)
-      ? `${TARGET}<span>To turn signing ${action}, hold <b>one finger</b> on a top corner for a second.</span>`
-      : `<span>You can also turn signing ${action} with the <b>spacebar</b>.</span>`
+    $('tip').textContent = tip()
   }
   app.subscribe(({ state, previous }) => { if (state !== previous || state === 'off') draw() })
   return {
+    used(command) {
+      if (command === 'hand') localStorage.setItem('corner-used', 'yes')
+    },
     show(working) { isWorking = working; draw() },
     hold(held, near) {
       for (const corner of corners) {

@@ -1,6 +1,6 @@
 /** The panel beside the chat: everything the person sees and controls. */
 import { record } from '../common/log.js'
-import { INTRO_LINE } from '../common/prompt.js'
+import { INTRO_NOTE } from '../common/prompt.js'
 import { explain } from '../common/reasons.js'
 import { startReviewBox } from '../common/review-box.js'
 import { isCameraOn, isSigningOn } from '../common/state.js'
@@ -88,7 +88,6 @@ const isSending = () => $('auto-send').checked
 $('auto-send').checked = localStorage.getItem('auto-send') === 'yes'
 function showAutoSend() {
   for (const name of [$('send').querySelector('b'), $('waiting-send')]) name.textContent = isSending() ? 'Send' : 'Put in chat'
-  $('add-intro').textContent = isSending() ? 'Send to chat' : 'Put in chat'
 }
 $('auto-send').onchange = () => {
   localStorage.setItem('auto-send', isSending() ? 'yes' : 'no')
@@ -103,11 +102,11 @@ const NOT_SENT = {
 }
 
 /** Puts something in the chat, and sends it if the person chose that. */
-async function putInChat(type, name, data = {}) {
+async function putInChat(text) {
   await refresh() // The tab may have moved to another chat.
-  const { isSent, notSent } = await askPage(type, { ...data, withIntro: !introduced.has(), isSending: isSending() })
-  record('chat', { type, state: isSent ? 'sent' : notSent ?? 'added' })
-  say(isSent ? `${name} was sent.` : NOT_SENT[notSent] ?? `${name} is in the chat box. Press Send there when you are ready.`)
+  const { isSent, notSent } = await askPage('addSigned', { text, withIntro: !introduced.has(), isSending: isSending() })
+  record('chat', { type: 'addSigned', state: isSent ? 'sent' : notSent ?? 'added' })
+  say(isSent ? 'Your message was sent.' : NOT_SENT[notSent] ?? 'Your message is in the chat box. Press Send there when you are ready.')
   void refresh()
   return isSent ? 'Sent' : notSent ? 'Check the chat' : 'In the chat box'
 }
@@ -117,19 +116,15 @@ startReviewBox({
   hands,
   say,
   action: () => (isSending() ? 'Sending' : 'Adding to chat'),
-  send: text => putInChat('addSigned', 'Your message', { text }),
+  send: putInChat,
 })
 
-$('intro').value = INTRO_LINE
+$('intro').textContent = INTRO_NOTE
 $('view-intro').onclick = () => {
-  $('intro-more').hidden = !$('intro-more').hidden
-  $('view-intro').setAttribute('aria-expanded', !$('intro-more').hidden)
+  $('intro').hidden = !$('intro').hidden
+  $('view-intro').textContent = $('intro').hidden ? 'Read it' : 'Hide it'
+  $('view-intro').setAttribute('aria-expanded', !$('intro').hidden)
 }
-$('close-intro').onclick = () => {
-  introduced.add()
-  $('intro-card').hidden = true
-}
-$('add-intro').onclick = () => putInChat('addIntro', 'The introduction').catch(error => say(error.message))
 
 /** Follows the tab: which site it is on, and whether this chat needs the introduction. */
 async function refresh() {
@@ -137,7 +132,7 @@ async function refresh() {
   const site = siteFor(url)
   if (!site) return
   introduced.follow(url)
-  $('site').textContent = `To: ${site.name}`
+  $('site').textContent = site.name
   document.querySelectorAll('.agent').forEach(e => { e.textContent = site.name })
   const page = await ask('look').catch(() => ({}))
   // In the box doesn't count for good: the person may still delete it.
